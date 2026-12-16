@@ -120,12 +120,22 @@
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;");
+    const placeholder = (name, cat) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+        <rect width="400" height="300" fill="#f8dce8"/>
+        <circle cx="200" cy="108" r="64" fill="#fff" stroke="#a52e63" stroke-width="8"/>
+        <text x="200" y="122" text-anchor="middle" font-family="Arial" font-size="58" fill="#a52e63">🌸</text>
+        <text x="200" y="220" text-anchor="middle" font-family="Arial" font-size="24" fill="#732344">${escapeHtml(name)}</text>
+        <text x="200" y="254" text-anchor="middle" font-family="Arial" font-size="18" fill="#a52e63">${escapeHtml(cat)}</text>
+      </svg>`;
+      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    };
 
     let products = get("wm6_products", [
-      { name: "فستان أنيق", price: 35000, qty: 10, cat: "فساتين", img: "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=400" },
-      { name: "عباية نسائية", price: 40000, qty: 8, cat: "عبايات", img: "https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?w=400" },
-      { name: "حقيبة أنيقة", price: 25000, qty: 12, cat: "حقائب", img: "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=400" },
-      { name: "حذاء نسائي", price: 30000, qty: 6, cat: "أحذية", img: "https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=400" }
+      { name: "فستان أنيق", price: 35000, qty: 10, cat: "فساتين", img: "" },
+      { name: "عباية نسائية", price: 40000, qty: 8, cat: "عبايات", img: "" },
+      { name: "حقيبة أنيقة", price: 25000, qty: 12, cat: "حقائب", img: "" },
+      { name: "حذاء نسائي", price: 30000, qty: 6, cat: "أحذية", img: "" }
     ]);
     let items = [];
     let orders = get("wm6_orders", []);
@@ -155,7 +165,8 @@
       document.getElementById("products").innerHTML = list.map(p => {
         const i = products.indexOf(p);
         return `<div class="product">
-          <img src="${escapeHtml(p.img)}" alt="${escapeHtml(p.name)}" onerror="this.style.display='none'">
+          <img src="${escapeHtml(p.img || placeholder(p.name, p.cat))}" alt="${escapeHtml(p.name)}"
+            onerror="this.onerror=null;this.src=placeholder(products[${i}].name,products[${i}].cat)">
           <h3>${escapeHtml(p.name)}</h3>
           <p>${escapeHtml(p.cat)}</p>
           <p>${p.price} جنيه</p>
@@ -221,7 +232,7 @@
       const price = Number(document.getElementById("price").value);
       const qty = Number(document.getElementById("quantity").value);
       const cat = document.getElementById("cat").value;
-      const img = document.getElementById("photo").value.trim() || "https://placehold.co/400x300";
+      const img = document.getElementById("photo").value.trim();
       if (!name || price <= 0 || !Number.isInteger(qty) || qty < 0) return alert("أدخل بيانات صحيحة");
       products.push({ name, price, qty, cat, img });
       save();
