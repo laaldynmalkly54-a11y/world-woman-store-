@@ -166,6 +166,12 @@
         <button type="button" onclick="loadLoyaltyRedemptionHistory()">عرض سجل الاستبدالات السابقة</button>
         <div id="redemptionLog" aria-live="polite"></div>
       </div>
+      <div class="panel" style="margin-top:14px">
+        <h3>📊 الملخص الإجمالي لاستبدالات المتجر</h3>
+        <p style="font-size:13px;color:#777">ملخص لكل عمليات الاستبدال المسجلة في السجل، دون خصم النقاط من أرصدة العملاء.</p>
+        <button type="button" onclick="loadAllRedemptionsSummary()">تحديث الملخص الإجمالي</button>
+        <div id="allRedemptionsSummary" aria-live="polite"></div>
+      </div>
 
     </div>
   </section>
@@ -491,6 +497,45 @@
           التاريخ: ${new Date(item.created_at).toLocaleString("ar")}
         </p>`).join("") || "<p>لا توجد عمليات استبدال مسجلة لهذا الرقم.</p>") +
         "<p style='font-size:12px;color:#777'>هذا سجل متابعة فقط ولا يعني أن النقاط خُصمت من الرصيد.</p>";
+    }
+    async function loadAllRedemptionsSummary() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      const output = document.getElementById("allRedemptionsSummary");
+      output.textContent = "جارٍ تحميل جميع عمليات الاستبدال...";
+      let rows = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await db.from("loyalty_redemptions")
+          .select("phone,points_redeemed,discount_amount,created_at")
+          .order("created_at", { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) {
+          output.textContent = "تعذر تحميل الملخص: " + error.message;
+          return;
+        }
+        const batch = data || [];
+        rows = rows.concat(batch);
+        if (batch.length < pageSize) break;
+      }
+      const totalPoints = rows.reduce((sum, item) => sum + Number(item.points_redeemed || 0), 0);
+      const totalDiscount = rows.reduce((sum, item) => sum + Number(item.discount_amount || 0), 0);
+      const customers = new Set(rows.map(item => item.phone).filter(Boolean)).size;
+      output.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
+          <div style="background:#fff3f7;padding:12px;border-radius:10px"><small>عدد العمليات</small><h3 style="margin:6px 0">${rows.length}</h3></div>
+          <div style="background:#fff3f7;padding:12px;border-radius:10px"><small>عدد العملاء</small><h3 style="margin:6px 0">${customers}</h3></div>
+          <div style="background:#fff3f7;padding:12px;border-radius:10px"><small>إجمالي النقاط المسجلة</small><h3 style="margin:6px 0">${totalPoints}</h3></div>
+          <div style="background:#fff3f7;padding:12px;border-radius:10px"><small>إجمالي الخصومات المسجلة</small><h3 style="margin:6px 0">${totalDiscount.toLocaleString("ar")} جنيه</h3></div>
+        </div>
+        <h4>أحدث 10 عمليات</h4>
+        ${rows.slice(0, 10).map((item, index) => `<p style="border-bottom:1px solid #eee;padding:8px">
+          ${index + 1}. العميل: ${escapeHtml(item.phone)}<br>
+          النقاط: ${Number(item.points_redeemed)}<br>
+          الخصم المسجل: ${Number(item.discount_amount).toLocaleString("ar")} جنيه<br>
+          التاريخ: ${new Date(item.created_at).toLocaleString("ar")}
+        </p>`).join("") || "<p>لا توجد عمليات استبدال مسجلة حتى الآن.</p>"}
+        <p style="font-size:12px;color:#777">هذا الملخص يجمع السجلات فقط، ولا يعني خصم النقاط من أرصدة العملاء.</p>
+      `;
     }
     async function recordLoyaltyRedemption() {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
