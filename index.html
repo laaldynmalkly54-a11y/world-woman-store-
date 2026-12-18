@@ -564,7 +564,10 @@
       if (adminSession) await loadAdminOrders();
       showCart();
       render();
-      alert("تم تسجيل طلبك بنجاح في قاعدة البيانات. رقم الطلب: " + orderId);
+      document.getElementById("trackOrderId").value = orderId;
+      document.getElementById("trackPhone").value = phone;
+      page("trackPage");
+      alert("تم تسجيل طلبك بنجاح. رقم الطلب: " + orderId + "\nاحتفظي بالرقم لتتبع طلبك.");
     }
     let currentLoyaltyStatement = null;
     async function loadLoyaltyRedemptionHistory() {
