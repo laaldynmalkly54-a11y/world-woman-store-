@@ -455,6 +455,7 @@
       render();
       alert("تم تسجيل طلبك بنجاح في قاعدة البيانات. رقم الطلب: " + orderId);
     }
+    let currentLoyaltyStatement = null;
     async function searchLoyaltyCustomer() {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
       const phone = document.getElementById("loyaltyPhoneSearch").value.trim();
@@ -478,6 +479,7 @@
       const rows = history || [];
       const currentPoints = balance ? Number(balance.points) : 0;
       const totalEarned = rows.reduce((sum, order) => sum + Number(order.points_awarded || 0), 0);
+      currentLoyaltyStatement = { phone, currentPoints, totalEarned, rows };
       result.innerHTML = `
         <div class="panel" style="background:#fff3f7">
           <h3>كشف حساب نقاط العميل</h3>
@@ -503,7 +505,28 @@
             التاريخ: ${o.points_awarded_at ? new Date(o.points_awarded_at).toLocaleString("ar") : "غير متوفر"}
           </p>`).join("") : "<p>لا توجد نقاط مسجلة لهذا الرقم في الطلبات المسلّمة.</p>"}
       `;
-      result.insertAdjacentHTML("beforeend", '<div style="text-align:center;margin:14px 0"><button type="button" onclick="printLoyaltyStatement()">📄 حفظ كشف الحساب PDF أو طباعته</button></div>');
+      result.insertAdjacentHTML("beforeend", '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0"><button type="button" onclick="printLoyaltyStatement()">📄 حفظ كشف الحساب PDF أو طباعته</button><button type="button" onclick="shareLoyaltyWhatsApp()">💬 مشاركة عبر واتساب</button></div>');
+    }
+    function shareLoyaltyWhatsApp() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      const statement = currentLoyaltyStatement;
+      if (!statement) return alert("ابحث عن العميل أولاً");
+      const lines = [
+        "⭐ متجر عالم المرأة",
+        "كشف حساب نقاط الولاء",
+        "رقم الهاتف: " + statement.phone,
+        "الرصيد الحالي: " + statement.currentPoints + " نقطة",
+        "إجمالي النقاط المكتسبة: " + statement.totalEarned + " نقطة",
+        "",
+        "النقاط من الطلبات المسلّمة:"
+      ];
+      statement.rows.forEach((order, index) => {
+        const date = order.points_awarded_at ? new Date(order.points_awarded_at).toLocaleDateString("ar") : "غير متوفر";
+        lines.push((index + 1) + ") طلب " + String(order.id).slice(0, 8) + " — " + Number(order.points_awarded || 0) + " نقطة — " + date);
+      });
+      lines.push("", "شكراً لتسوقك معنا ❤️");
+      const url = "https://wa.me/?text=" + encodeURIComponent(lines.join("\n"));
+      window.open(url, "_blank", "noopener");
     }
     function printLoyaltyStatement() {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
