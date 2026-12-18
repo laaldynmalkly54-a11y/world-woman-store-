@@ -559,11 +559,38 @@
       }
       document.getElementById("redeemPoints").value = "";
       document.getElementById("redeemDiscount").value = "";
-      log.innerHTML = "<p style='color:#287a45;font-weight:bold'>تم تنفيذ الاستبدال وخصم النقاط بنجاح.</p>";
+      const newBalance = Number(data);
+      const receipt = {
+        phone, points, discount,
+        newBalance,
+        date: new Date().toLocaleString("ar")
+      };
+      window.currentRedemptionReceipt = receipt;
+      log.innerHTML = `
+        <div id="redemptionReceipt" style="background:#fff8fb;border:1px solid #e8c5d5;border-radius:12px;padding:14px;margin-top:12px">
+          <h3 style="text-align:center;color:#9f285d">⭐ متجر عالم المرأة</h3>
+          <h3 style="text-align:center">إيصال استبدال نقاط</h3>
+          <p>رقم هاتف العميل: ${escapeHtml(phone)}</p>
+          <p>النقاط المستبدلة: ${points} نقطة</p>
+          <p>قيمة الخصم: ${discount.toLocaleString("ar")} جنيه</p>
+          <p>الرصيد المتبقي: ${newBalance.toLocaleString("ar")} نقطة</p>
+          <p>تاريخ العملية: ${escapeHtml(receipt.date)}</p>
+          <p style="text-align:center;color:#287a45;font-weight:bold">تم الاستبدال والخصم بنجاح</p>
+          <button type="button" onclick="printRedemptionReceipt()">📄 طباعة الإيصال أو حفظه PDF</button>
+        </div>`;
       document.getElementById("loyaltyPhoneSearch").value = phone;
       await searchLoyaltyCustomer();
       await loadLoyaltyRedemptionHistory();
       await loadAllRedemptionsSummary();
+    }
+    function printRedemptionReceipt() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      const receipt = window.currentRedemptionReceipt;
+      if (!receipt) return alert("لا يوجد إيصال استبدال للطباعة");
+      const win = window.open("", "_blank");
+      if (!win) return alert("اسمح بفتح النوافذ المنبثقة لطباعة الإيصال");
+      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال استبدال نقاط - عالم المرأة</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#333;line-height:2;max-width:620px;margin:auto}h2,h3{text-align:center;color:#9f285d}.receipt{border:1px solid #e8c5d5;border-radius:12px;padding:20px}p{border-bottom:1px dashed #ddd;padding:5px 0}@media print{body{padding:0}}</style></head><body><div class="receipt"><h2>⭐ متجر عالم المرأة</h2><h3>إيصال استبدال نقاط</h3><p>رقم هاتف العميل: ${escapeHtml(receipt.phone)}</p><p>النقاط المستبدلة: ${receipt.points} نقطة</p><p>قيمة الخصم: ${Number(receipt.discount).toLocaleString("ar")} جنيه</p><p>الرصيد المتبقي: ${Number(receipt.newBalance).toLocaleString("ar")} نقطة</p><p>تاريخ العملية: ${escapeHtml(receipt.date)}</p><h3 style="color:#287a45">تم الاستبدال والخصم بنجاح</h3><p style="text-align:center;border:0">شكراً لتسوقك معنا ❤️</p></div><script>window.onload=()=>window.print()<\/script></body></html>`);
+      win.document.close();
     }
     async function searchLoyaltyCustomer() {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
