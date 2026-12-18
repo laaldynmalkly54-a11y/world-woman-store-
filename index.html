@@ -163,6 +163,7 @@
         <input id="redeemPoints" type="number" min="1" step="1" placeholder="عدد النقاط المستبدلة">
         <input id="redeemDiscount" type="number" min="1" step="0.01" placeholder="قيمة الخصم بالجنيه">
         <button type="button" onclick="recordLoyaltyRedemption()">حفظ عملية الاستبدال في السجل</button>
+        <button type="button" onclick="loadLoyaltyRedemptionHistory()">عرض سجل الاستبدالات السابقة</button>
         <div id="redemptionLog" aria-live="polite"></div>
       </div>
 
@@ -466,6 +467,31 @@
       alert("تم تسجيل طلبك بنجاح في قاعدة البيانات. رقم الطلب: " + orderId);
     }
     let currentLoyaltyStatement = null;
+    async function loadLoyaltyRedemptionHistory() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      const phone = document.getElementById("redeemPhone").value.trim();
+      const log = document.getElementById("redemptionLog");
+      if (!phone) return alert("أدخل رقم هاتف العميل أولاً");
+      log.textContent = "جارٍ تحميل سجل الاستبدالات...";
+      const { data, error } = await db.from("loyalty_redemptions")
+        .select("phone,points_redeemed,discount_amount,created_at")
+        .eq("phone", phone).order("created_at", { ascending: false });
+      if (error) {
+        log.textContent = "تعذر تحميل سجل الاستبدالات: " + error.message;
+        return;
+      }
+      const rows = data || [];
+      const totalPoints = rows.reduce((sum, item) => sum + Number(item.points_redeemed || 0), 0);
+      const totalDiscount = rows.reduce((sum, item) => sum + Number(item.discount_amount || 0), 0);
+      log.innerHTML = `<h3>سجل استبدالات العميل: ${escapeHtml(phone)}</h3>
+        <p>عدد العمليات: ${rows.length} | مجموع النقاط المسجلة: ${totalPoints} | مجموع الخصومات المسجلة: ${totalDiscount} جنيه</p>` +
+        (rows.map((item, index) => `<p style="border-bottom:1px solid #eee;padding:8px">
+          العملية ${index + 1}<br>النقاط المسجلة: ${Number(item.points_redeemed)}<br>
+          قيمة الخصم: ${Number(item.discount_amount)} جنيه<br>
+          التاريخ: ${new Date(item.created_at).toLocaleString("ar")}
+        </p>`).join("") || "<p>لا توجد عمليات استبدال مسجلة لهذا الرقم.</p>") +
+        "<p style='font-size:12px;color:#777'>هذا سجل متابعة فقط ولا يعني أن النقاط خُصمت من الرصيد.</p>";
+    }
     async function recordLoyaltyRedemption() {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
       const phone = document.getElementById("redeemPhone").value.trim();
