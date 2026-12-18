@@ -183,7 +183,8 @@
       orders = (data || []).map(o => ({id:o.id,name:o.customer_name,phone:o.phone,total:Number(o.total),status:o.status}));
       render();
     }
-\n    let products = get("wm6_products", [
+
+    let products = get("wm6_products", [
       { name: "فستان أنيق", price: 35000, qty: 10, cat: "فساتين", img: "" },
       { name: "عباية نسائية", price: 40000, qty: 8, cat: "عبايات", img: "" },
       { name: "حقيبة أنيقة", price: 25000, qty: 12, cat: "حقائب", img: "" },
