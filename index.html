@@ -288,9 +288,9 @@
     }
     async function loadAdminOrders() {
       if (!adminSession) return;
-      const {data,error} = await db.from("orders").select("id,customer_name,phone,city,address,total,status,created_at").order("created_at",{ascending:false});
+      const {data,error} = await db.from("orders").select("id,order_number,customer_name,phone,city,address,total,status,created_at").order("created_at",{ascending:false});
       if (error) { console.error(error); alert("تعذر تحميل الطلبات: " + error.message); return; }
-      orders = (data || []).map(o => ({id:o.id,name:o.customer_name,phone:o.phone,city:o.city,address:o.address,total:Number(o.total),status:o.status,created_at:o.created_at}));
+      orders = (data || []).map(o => ({id:o.id,order_number:o.order_number,name:o.customer_name,phone:o.phone,city:o.city,address:o.address,total:Number(o.total),status:o.status,created_at:o.created_at}));
       render();
     }
 
@@ -358,7 +358,8 @@
         <button onclick="removeProduct(${i})">حذف</button></p>`).join("");
 
       document.getElementById("orders").innerHTML = orders.map(o => `
-        <p><b>الطلب: ${escapeHtml(o.name)}</b><br>
+        <p><b>رقم الطلب: ${escapeHtml(o.order_number || "غير متوفر")}</b><br>
+        <b>العميل: ${escapeHtml(o.name)}</b><br>
         الهاتف: ${escapeHtml(o.phone)}<br>
         المدينة: ${escapeHtml(o.city || "")}<br>
         العنوان: ${escapeHtml(o.address || "")}<br>
