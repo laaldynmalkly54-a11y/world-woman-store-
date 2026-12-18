@@ -328,14 +328,18 @@
 
       const productCard = p => {
         const i = products.indexOf(p);
+        const onSale = p.salePrice && p.salePrice < p.price;
+        const isFavorite = favorites.includes(favoriteKey(p));
         return `<div class="product">
-          <img src="${escapeHtml(p.img || placeholder(p.name, p.cat))}" alt="${escapeHtml(p.name)}"
-            onerror="this.onerror=null;this.src=placeholder(products[${i}].name,products[${i}].cat)">
-          <h3>${escapeHtml(p.name)}</h3>
+          ${onSale ? '<span class="offer-tag">عرض خاص</span>' : ""}
+          <img src="${escapeHtml(p.img || placeholder(p.name, p.cat))}" alt="${escapeHtml(p.name)}" onclick="showProductDetails(${i})" style="cursor:pointer" onerror="this.onerror=null;this.src=placeholder(products[${i}].name,products[${i}].cat)">
+          <h3 onclick="showProductDetails(${i})" style="cursor:pointer">${escapeHtml(p.name)}</h3>
           <p>${escapeHtml(p.cat)}</p>
-          <p>${p.price} جنيه</p>
+          <p>${onSale ? `<span class="price-sale">${effectivePrice(p).toLocaleString("ar")} جنيه</span><span class="price-old">${p.price.toLocaleString("ar")} جنيه</span>` : `${p.price.toLocaleString("ar")} جنيه`}</p>
           <p class="${p.qty > 0 ? "stock" : "out"}">${p.qty > 0 ? "المتوفر: " + p.qty : "نفد المخزون"}</p>
-          <button ${p.qty <= 0 ? "disabled" : ""} onclick="add(${i})">أضيفي للسلة</button>
+          <div class="product-actions"><button ${p.qty <= 0 ? "disabled" : ""} onclick="add(${i})">أضيفي للسلة</button>
+            <button class="favorite-btn" onclick="toggleFavorite(${i})">${isFavorite ? "❤️ محفوظ" : "♡ المفضلة"}</button>
+            <button class="details-btn" onclick="showProductDetails(${i})" style="grid-column:1/-1">تفاصيل المنتج</button></div>
         </div>`;
       };
       document.getElementById("products").innerHTML = list.map(productCard).join("") || "لا توجد منتجات";
@@ -348,7 +352,7 @@
 
       document.getElementById("manage").innerHTML = products.map((p, i) => `
         <p><b>${escapeHtml(p.name)}</b><br>
-        السعر: ${p.price} جنيه | الكمية: ${p.qty}<br>
+        السعر: ${p.price} جنيه ${p.salePrice ? "| سعر العرض: " + p.salePrice + " جنيه" : ""} | الكمية: ${p.qty}<br>
         <button onclick="edit(${i})">تعديل</button>
         <button onclick="changeStock(${i})">تغيير الكمية</button>
         <button onclick="removeProduct(${i})">حذف</button></p>`).join("");
@@ -363,6 +367,11 @@
         ${o.created_at ? "التاريخ: " + new Date(o.created_at).toLocaleString("ar") + "<br>" : ""}
         ${o.status === "تم التسليم" ? "تم التسليم" : `<button onclick="delivered('${o.id}')">تم التسليم</button>`}</p>`).join("") || "لا توجد طلبات";
     }
+    function toggleFavorite(i){const p=products[i];if(!p)return;const key=favoriteKey(p);favorites=favorites.includes(key)?favorites.filter(x=>x!==key):favorites.concat([key]);localStorage.setItem("wm6_favorites",JSON.stringify(favorites));render();if(!document.getElementById("favoritesPage").classList.contains("hidden"))renderFavorites();}
+    function renderFavorites(){const box=document.getElementById("favoritesList");if(!box)return;const list=products.filter(p=>favorites.includes(favoriteKey(p))&&p.active!==false);box.innerHTML=list.map(p=>{const i=products.indexOf(p);return '<div class="product"><img src="'+escapeHtml(p.img||placeholder(p.name,p.cat))+'" alt="'+escapeHtml(p.name)+'" onclick="showProductDetails('+i+')"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.cat)+'</p><p>'+effectivePrice(p).toLocaleString("ar")+' جنيه</p><button onclick="add('+i+')" '+(p.qty<=0?"disabled":"")+ '>أضيفي للسلة</button><button class="favorite-btn" onclick="toggleFavorite('+i+')">إزالة من المفضلة</button></div>';}).join("")||'<p style="grid-column:1/-1;text-align:center">لم تحفظي منتجات بعد. اضغطي ♡ على أي منتج لإضافته هنا.</p>';}
+    function showProductDetails(i){const p=products[i];if(!p)return;const onSale=p.salePrice&&p.salePrice<p.price;const priceHtml=onSale?'<span class="price-sale">'+effectivePrice(p).toLocaleString("ar")+' جنيه</span> <span class="price-old">'+p.price.toLocaleString("ar")+' جنيه</span>':p.price.toLocaleString("ar")+' جنيه';document.getElementById("productModalContent").innerHTML='<img src="'+escapeHtml(p.img||placeholder(p.name,p.cat))+'" alt="'+escapeHtml(p.name)+'"><h2>'+escapeHtml(p.name)+'</h2><p style="text-align:center;color:#806f79">'+escapeHtml(p.cat)+'</p><p style="text-align:center;font-size:20px;font-weight:bold;color:#9d3e6a">'+priceHtml+'</p><p style="text-align:center">'+(p.qty>0?"متوفر حالياً":"نفد المخزون")+'</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button onclick="add('+i+');closeProductDetails()" '+(p.qty<=0?"disabled":"")+ '>أضيفي للسلة</button><button class="favorite-btn" onclick="toggleFavorite('+i+')">❤️ المفضلة</button></div>';document.getElementById("productModal").classList.remove("hidden");}
+    function closeProductDetails(){document.getElementById("productModal").classList.add("hidden");}
+    async function trackOrder(){const id=document.getElementById("trackOrderId").value.trim();const phone=document.getElementById("trackPhone").value.trim();const result=document.getElementById("trackResult");if(!id||!phone)return alert("أدخلي رقم الطلب ورقم الهاتف");result.textContent="جارٍ التحقق من الطلب...";const {data,error}=await db.rpc("track_store_order",{p_order_id:id,p_phone:phone});if(error){result.textContent="تعذر التحقق الآن. راجعي رقم الطلب وحاولي مرة أخرى.";return;}const row=Array.isArray(data)?data[0]:data;if(!row){result.textContent="لم نعثر على طلب مطابق. تأكدي من رقم الطلب ورقم الهاتف المستخدم عند الشراء.";return;}const statusText=row.status==="تم التسليم"?"تم تسليم طلبك بنجاح 💗":row.status==="جديد"?"تم استلام طلبك، وهو بانتظار التجهيز.":"حالة الطلب: "+row.status;result.innerHTML='<div class="track-result"><b>'+escapeHtml(statusText)+'</b><br>رقم الطلب: '+escapeHtml(id)+'<br>قيمة الطلب: '+Number(row.total).toLocaleString("ar")+' جنيه<br>تاريخ الطلب: '+(row.created_at?new Date(row.created_at).toLocaleString("ar"):"غير متوفر")+'</div>';}
     function add(i) {
       if (!products[i] || products[i].qty <= 0) return alert("المنتج غير متوفر");
       let existing = items.find(x => x.index === i);
