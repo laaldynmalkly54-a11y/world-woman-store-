@@ -102,7 +102,9 @@
           <option>أحذية</option>
           <option>إكسسوارات</option>
         </select>
-        <input id="photo" placeholder="رابط صورة المنتج">
+        <label for="photoFile" style="display:block;margin:10px 3%;color:#9f285d;font-weight:bold">صورة المنتج من الهاتف</label>
+        <input id="photoFile" type="file" accept="image/*" style="width:94%">
+        <img id="photoPreview" class="hidden" alt="معاينة الصورة" style="width:120px;height:120px;object-fit:cover;margin:8px;border-radius:10px">
         <button onclick="addProduct()">حفظ المنتج</button>
       </div>
       <h2>إدارة المنتجات والمخزون</h2>
@@ -233,20 +235,59 @@
         alert("كلمة المرور غير صحيحة");
       }
     }
-    function addProduct() {
+    function readProductImage(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        if (!file.type.startsWith("image/")) return reject(new Error("اختر ملف صورة صحيحاً"));
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("تعذر قراءة الصورة"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("تعذر فتح الصورة"));
+          img.onload = () => {
+            const max = 1000;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.82));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    document.getElementById("photoFile").addEventListener("change", async function() {
+      const preview = document.getElementById("photoPreview");
+      if (!this.files || !this.files[0]) { preview.classList.add("hidden"); return; }
+      try {
+        preview.src = await readProductImage(this.files[0]);
+        preview.classList.remove("hidden");
+      } catch (error) { alert(error.message); this.value = ""; preview.classList.add("hidden"); }
+    });
+    async function addProduct() {
       const name = document.getElementById("pname").value.trim();
       const price = Number(document.getElementById("price").value);
       const qty = Number(document.getElementById("quantity").value);
       const cat = document.getElementById("cat").value;
-      const img = document.getElementById("photo").value.trim();
+      const file = document.getElementById("photoFile").files[0];
       if (!name || price <= 0 || !Number.isInteger(qty) || qty < 0) return alert("أدخل بيانات صحيحة");
+      let img = "";
+      try { img = await readProductImage(file); }
+      catch (error) { return alert(error.message); }
       products.push({ name, price, qty, cat, img });
-      save();
+      try { save(); } catch (error) {
+        products.pop();
+        return alert("مساحة حفظ الصور في المتصفح غير كافية. اختر صورة أصغر.");
+      }
       render();
       document.getElementById("pname").value = "";
       document.getElementById("price").value = "";
       document.getElementById("quantity").value = "";
-      document.getElementById("photo").value = "";
+      document.getElementById("photoFile").value = "";
+      document.getElementById("photoPreview").src = "";
+      document.getElementById("photoPreview").classList.add("hidden");
       alert("تم حفظ المنتج");
     }
     function edit(i) {
