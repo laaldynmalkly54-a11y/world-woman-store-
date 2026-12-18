@@ -213,6 +213,7 @@
       const search = document.getElementById("search");
       const q = search ? search.value.trim().toLowerCase() : "";
       const list = products.filter(p =>
+        p.active !== false &&
         (selected === "الكل" || p.cat === selected) &&
         p.name.toLowerCase().includes(q));
 
@@ -271,15 +272,27 @@
       if (x.count <= 0) items.splice(i, 1);
       showCart();
     }
-    function login() {
-      if (document.getElementById("password").value === "1234") {
-        document.getElementById("loginPanel").classList.add("hidden");
-        document.getElementById("controls").classList.remove("hidden");
-        render();
-        alert("مرحباً بك");
-      } else {
-        alert("كلمة المرور غير صحيحة");
+    async function login() {
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("password").value;
+      if (!email || !password) return alert("أدخل البريد الإلكتروني وكلمة المرور");
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error) return alert("تعذر تسجيل الدخول: " + error.message);
+      adminSession = data.session;
+      const { data: admin, error: adminError } = await db.from("admin_users").select("user_id").eq("user_id", data.user.id).maybeSingle();
+      if (adminError || !admin) {
+        await db.auth.signOut();
+        adminSession = null;
+        return alert("هذا الحساب غير مسجل كمدير للمتجر");
       }
+      const { data: rows, error: productsError } = await db.from("products").select("*").order("created_at", { ascending: false });
+      if (productsError) return alert("تعذر تحميل المنتجات: " + productsError.message);
+      products = (rows || []).map(productFromDb);
+      document.getElementById("loginPanel").classList.add("hidden");
+      document.getElementById("controls").classList.remove("hidden");
+      await loadAdminOrders();
+      render();
+      alert("مرحباً بك في لوحة المدير");
     }
     function readProductImage(file) {
       return new Promise((resolve, reject) => {
@@ -313,19 +326,31 @@
       } catch (error) { alert(error.message); this.value = ""; preview.classList.add("hidden"); }
     });
     async function addProduct() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
       const name = document.getElementById("pname").value.trim();
       const price = Number(document.getElementById("price").value);
       const qty = Number(document.getElementById("quantity").value);
       const cat = document.getElementById("cat").value;
       const file = document.getElementById("photoFile").files[0];
       if (!name || price <= 0 || !Number.isInteger(qty) || qty < 0) return alert("أدخل بيانات صحيحة");
-      let img = "";
-      try { img = await readProductImage(file); }
-      catch (error) { return alert(error.message); }
-      products.push({ name, price, qty, cat, img });
-      try { save(); } catch (error) {
-        products.pop();
-        return alert("مساحة حفظ الصور في المتصفح غير كافية. اختر صورة أصغر.");
+      let imageUrl = "";
+      try {
+        if (file) {
+          const dataUrl = await readProductImage(file);
+          const blob = await (await fetch(dataUrl)).blob();
+          const path = "products/" + Date.now() + "-" + Math.random().toString(36).slice(2) + ".jpg";
+          const { error: uploadError } = await db.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+          if (uploadError) throw uploadError;
+          const { data: publicData } = db.storage.from("product-images").getPublicUrl(path);
+          imageUrl = publicData.publicUrl;
+        }
+        const { data, error } = await db.from("products").insert({
+          name, price, quantity: qty, category: cat, image_url: imageUrl, active: true
+        }).select("*").single();
+        if (error) throw error;
+        products.unshift(productFromDb(data));
+      } catch (error) {
+        return alert("لم يتم حفظ المنتج: " + (error.message || "حدث خطأ"));
       }
       render();
       document.getElementById("pname").value = "";
@@ -334,33 +359,40 @@
       document.getElementById("photoFile").value = "";
       document.getElementById("photoPreview").src = "";
       document.getElementById("photoPreview").classList.add("hidden");
-      alert("تم حفظ المنتج");
+      alert("تم حفظ المنتج في قاعدة البيانات وظهر في المتجر");
     }
-    function edit(i) {
+    async function edit(i) {
+      if (!adminSession || !products[i]?.id) return alert("سجّل دخول المدير أولاً");
       const name = prompt("اسم المنتج", products[i].name);
       if (name === null) return;
       const price = Number(prompt("السعر", products[i].price));
       if (!name.trim() || price <= 0) return alert("بيانات غير صحيحة");
-      products[i].name = name.trim();
-      products[i].price = price;
-      save();
+      const { data, error } = await db.from("products").update({ name: name.trim(), price }).eq("id", products[i].id).select("*").single();
+      if (error) return alert("تعذر تعديل المنتج: " + error.message);
+      products[i] = productFromDb(data);
       render();
+      alert("تم تعديل المنتج وحفظ التغييرات");
     }
-    function changeStock(i) {
+    async function changeStock(i) {
+      if (!adminSession || !products[i]?.id) return alert("سجّل دخول المدير أولاً");
       const q = prompt("الكمية الجديدة", products[i].qty);
       if (q === null || q.trim() === "" || !Number.isInteger(Number(q)) || Number(q) < 0) return alert("كمية غير صحيحة");
-      products[i].qty = Number(q);
-      save();
+      const { data, error } = await db.from("products").update({ quantity: Number(q) }).eq("id", products[i].id).select("*").single();
+      if (error) return alert("تعذر تحديث الكمية: " + error.message);
+      products[i] = productFromDb(data);
       render();
+      alert("تم تحديث المخزون");
     }
-    function removeProduct(i) {
-      if (confirm("حذف المنتج؟")) {
-        items = items.filter(x => x.index !== i).map(x => x.index > i ? { index: x.index - 1, count: x.count } : x);
-        products.splice(i, 1);
-        save();
-        render();
-        showCart();
-      }
+    async function removeProduct(i) {
+      if (!adminSession || !products[i]?.id) return alert("سجّل دخول المدير أولاً");
+      if (!confirm("حذف المنتج نهائياً من قاعدة البيانات؟")) return;
+      const { error } = await db.from("products").delete().eq("id", products[i].id);
+      if (error) return alert("تعذر حذف المنتج: " + error.message);
+      items = items.filter(x => x.index !== i).map(x => x.index > i ? { index: x.index - 1, count: x.count } : x);
+      products.splice(i, 1);
+      render();
+      showCart();
+      alert("تم حذف المنتج");
     }
     function order() {
       const name = document.getElementById("customer").value.trim();
