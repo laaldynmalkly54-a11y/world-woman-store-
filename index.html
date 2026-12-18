@@ -156,6 +156,16 @@
         <button onclick="searchLoyaltyCustomer()">عرض رصيد النقاط</button>
         <div id="loyaltyCustomerResult" aria-live="polite"></div>
       </div>
+      <div class="panel" style="margin-top:14px">
+        <h3>🧾 تسجيل استبدال النقاط (سجل فقط)</h3>
+        <p style="font-size:13px;color:#777">يسجل العملية للمتابعة فقط، ولا يخصم أي نقاط من رصيد العميل.</p>
+        <input id="redeemPhone" inputmode="tel" placeholder="رقم هاتف العميل">
+        <input id="redeemPoints" type="number" min="1" step="1" placeholder="عدد النقاط المستبدلة">
+        <input id="redeemDiscount" type="number" min="1" step="0.01" placeholder="قيمة الخصم بالجنيه">
+        <button type="button" onclick="recordLoyaltyRedemption()">حفظ عملية الاستبدال في السجل</button>
+        <div id="redemptionLog" aria-live="polite"></div>
+      </div>
+
     </div>
   </section>
 
@@ -456,6 +466,36 @@
       alert("تم تسجيل طلبك بنجاح في قاعدة البيانات. رقم الطلب: " + orderId);
     }
     let currentLoyaltyStatement = null;
+    async function recordLoyaltyRedemption() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      const phone = document.getElementById("redeemPhone").value.trim();
+      const points = Number(document.getElementById("redeemPoints").value);
+      const discount = Number(document.getElementById("redeemDiscount").value);
+      const log = document.getElementById("redemptionLog");
+      if (!phone) return alert("أدخل رقم هاتف العميل");
+      if (!Number.isInteger(points) || points <= 0) return alert("أدخل عدد نقاط صحيحاً أكبر من صفر");
+      if (!Number.isFinite(discount) || discount <= 0) return alert("أدخل قيمة خصم صحيحة أكبر من صفر");
+      if (!confirm("تأكيد تسجيل العملية في السجل فقط؟ لن يتم خصم أي نقاط.")) return;
+      log.textContent = "جارٍ حفظ العملية...";
+      const { error } = await db.from("loyalty_redemptions").insert({
+        phone, points_redeemed: points, discount_amount: discount
+      });
+      if (error) {
+        log.textContent = "تعذر حفظ العملية: " + error.message;
+        return;
+      }
+      document.getElementById("redeemPoints").value = "";
+      document.getElementById("redeemDiscount").value = "";
+      const { data, error: readError } = await db.from("loyalty_redemptions")
+        .select("phone,points_redeemed,discount_amount,created_at")
+        .eq("phone", phone).order("created_at", { ascending: false });
+      if (readError) {
+        log.textContent = "تم حفظ العملية، لكن تعذر تحميل السجل: " + readError.message;
+        return;
+      }
+      log.innerHTML = "<p style='color:#287a45;font-weight:bold'>تم تسجيل العملية بنجاح. لم يتم خصم نقاط.</p>" +
+        ((data || []).map(item => `<p style="border-bottom:1px solid #eee;padding:8px">العميل: ${escapeHtml(item.phone)}<br>النقاط المسجلة: ${Number(item.points_redeemed)}<br>قيمة الخصم: ${Number(item.discount_amount)} جنيه<br>التاريخ: ${new Date(item.created_at).toLocaleString("ar")}</p>`).join("") || "<p>لا توجد عمليات مسجلة.</p>");
+    }
     async function searchLoyaltyCustomer() {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
       const phone = document.getElementById("loyaltyPhoneSearch").value.trim();
