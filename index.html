@@ -98,7 +98,7 @@
   <section id="admin" class="hidden">
     <h2>لوحة المدير</h2>
     <div id="loginPanel" class="panel" style="text-align:center">
-      <input id="password" type="password" placeholder="كلمة مرور المدير">
+      <input id="adminEmail" type="email" value="laaldynmalkly54@gmail.com" placeholder="البريد الإلكتروني للمدير"><input id="password" type="password" placeholder="كلمة مرور حساب المدير">
       <button onclick="login()">دخول</button>
     </div>
     <div id="controls" class="hidden">
@@ -163,7 +163,27 @@
       return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
     };
 
-    let products = get("wm6_products", [
+
+    const SUPABASE_URL = "https://xzcsbxvozkdzgdugfisj.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_fHtPiuZNpu0qfHRikti4Jw_RAsNDLvv";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let dbProducts = true;
+    let adminSession = null;
+    const productFromDb = p => ({ id:p.id, name:p.name, price:Number(p.price), qty:Number(p.quantity), cat:p.category, img:p.image_url || "", active:p.active });
+    async function loadProducts() {
+      const {data,error} = await db.from("products").select("*").eq("active",true).order("created_at",{ascending:false});
+      if (error) throw error;
+      products = (data || []).map(productFromDb);
+      render();
+    }
+    async function loadAdminOrders() {
+      if (!adminSession) return;
+      const {data,error} = await db.from("orders").select("id,customer_name,phone,total,status,created_at").order("created_at",{ascending:false});
+      if (error) { console.error(error); return; }
+      orders = (data || []).map(o => ({id:o.id,name:o.customer_name,phone:o.phone,total:Number(o.total),status:o.status}));
+      render();
+    }
+\n    let products = get("wm6_products", [
       { name: "فستان أنيق", price: 35000, qty: 10, cat: "فساتين", img: "" },
       { name: "عباية نسائية", price: 40000, qty: 8, cat: "عبايات", img: "" },
       { name: "حقيبة أنيقة", price: 25000, qty: 12, cat: "حقائب", img: "" },
