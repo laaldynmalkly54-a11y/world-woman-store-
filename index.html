@@ -150,6 +150,12 @@
       <div id="manage"></div>
       <h2>طلبات الزبائن</h2>
       <div id="orders"></div>
+      <div class="panel">
+        <h2>⭐ متابعة نقاط العملاء</h2>
+        <input id="loyaltyPhoneSearch" inputmode="tel" placeholder="أدخل رقم هاتف العميل كما هو مسجل في الطلب">
+        <button onclick="searchLoyaltyCustomer()">عرض رصيد النقاط</button>
+        <div id="loyaltyCustomerResult" aria-live="polite"></div>
+      </div>
     </div>
   </section>
 
@@ -448,6 +454,43 @@
       showCart();
       render();
       alert("تم تسجيل طلبك بنجاح في قاعدة البيانات. رقم الطلب: " + orderId);
+    }
+    async function searchLoyaltyCustomer() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      const phone = document.getElementById("loyaltyPhoneSearch").value.trim();
+      const result = document.getElementById("loyaltyCustomerResult");
+      if (!phone) return alert("أدخل رقم هاتف العميل");
+      result.innerHTML = "جارٍ البحث...";
+      const { data: balance, error: balanceError } = await db.from("loyalty_points")
+        .select("phone,points,updated_at").eq("phone", phone).maybeSingle();
+      if (balanceError) {
+        result.textContent = "تعذر قراءة رصيد النقاط: " + balanceError.message;
+        return;
+      }
+      const { data: history, error: historyError } = await db.from("orders")
+        .select("id,total,points_awarded,points_awarded_at,created_at,status")
+        .eq("phone", phone).eq("status", "تم التسليم")
+        .gt("points_awarded", 0).order("points_awarded_at", { ascending: false });
+      if (historyError) {
+        result.textContent = "تعذر قراءة سجل النقاط: " + historyError.message;
+        return;
+      }
+      const rows = history || [];
+      result.innerHTML = `
+        <div class="panel" style="background:#fff3f7">
+          <h3>رصيد العميل</h3>
+          <p>رقم الهاتف: ${escapeHtml(phone)}</p>
+          <p style="font-size:24px;color:#9f285d;font-weight:bold">${balance ? Number(balance.points) : 0} نقطة</p>
+        </div>
+        <h3>النقاط المكتسبة من الطلبات المسلّمة</h3>
+        ${rows.length ? rows.map(o => `
+          <p style="border-bottom:1px solid #eee;padding:8px">
+            الطلب: ${escapeHtml(String(o.id).slice(0,8))}<br>
+            قيمة الطلب: ${Number(o.total || 0)} جنيه<br>
+            النقاط المضافة: ${Number(o.points_awarded || 0)}<br>
+            التاريخ: ${o.points_awarded_at ? new Date(o.points_awarded_at).toLocaleString("ar") : "غير متوفر"}
+          </p>`).join("") : "<p>لا توجد نقاط مسجلة لهذا الرقم في الطلبات المسلّمة.</p>"}
+      `;
     }
     async function delivered(id) {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
