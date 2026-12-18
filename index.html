@@ -179,9 +179,9 @@
     }
     async function loadAdminOrders() {
       if (!adminSession) return;
-      const {data,error} = await db.from("orders").select("id,customer_name,phone,total,status,created_at").order("created_at",{ascending:false});
-      if (error) { console.error(error); return; }
-      orders = (data || []).map(o => ({id:o.id,name:o.customer_name,phone:o.phone,total:Number(o.total),status:o.status}));
+      const {data,error} = await db.from("orders").select("id,customer_name,phone,city,address,total,status,created_at").order("created_at",{ascending:false});
+      if (error) { console.error(error); alert("تعذر تحميل الطلبات: " + error.message); return; }
+      orders = (data || []).map(o => ({id:o.id,name:o.customer_name,phone:o.phone,city:o.city,address:o.address,total:Number(o.total),status:o.status,created_at:o.created_at}));
       render();
     }
 
@@ -238,11 +238,14 @@
         <button onclick="removeProduct(${i})">حذف</button></p>`).join("");
 
       document.getElementById("orders").innerHTML = orders.map(o => `
-        <p>الطلب: ${escapeHtml(o.name)}<br>
+        <p><b>الطلب: ${escapeHtml(o.name)}</b><br>
         الهاتف: ${escapeHtml(o.phone)}<br>
+        المدينة: ${escapeHtml(o.city || "")}<br>
+        العنوان: ${escapeHtml(o.address || "")}<br>
         المبلغ: ${o.total} جنيه<br>
-        الحالة: ${escapeHtml(o.status)}
-        <button onclick="delivered(${o.id})">تم التسليم</button></p>`).join("") || "لا توجد طلبات";
+        الحالة: ${escapeHtml(o.status)}<br>
+        ${o.created_at ? "التاريخ: " + new Date(o.created_at).toLocaleString("ar") + "<br>" : ""}
+        ${o.status === "تم التسليم" ? "تم التسليم" : `<button onclick="delivered('${o.id}')">تم التسليم</button>`}</p>`).join("") || "لا توجد طلبات";
     }
     function add(i) {
       if (!products[i] || products[i].qty <= 0) return alert("المنتج غير متوفر");
@@ -394,37 +397,50 @@
       showCart();
       alert("تم حذف المنتج");
     }
-    function order() {
+    async function order() {
       const name = document.getElementById("customer").value.trim();
       const phone = document.getElementById("phone").value.trim();
       const city = document.getElementById("city").value.trim();
       const address = document.getElementById("address").value.trim();
       if (!items.length || !name || !phone || !city || !address) return alert("أكمل البيانات واختر المنتجات");
       for (const x of items) {
-        if (!products[x.index] || products[x.index].qty < x.count) return alert("الكمية المتوفرة تغيرت، راجع السلة");
+        if (!products[x.index] || !products[x.index].id || products[x.index].qty < x.count) return alert("الكمية غير متوفرة أو المنتج يحتاج تحديثاً");
       }
       const total = items.reduce((s, x) => s + products[x.index].price * x.count, 0);
       const lines = items.map(x => products[x.index].name + " × " + x.count);
-      const o = { id: Date.now(), name, phone, city, address, total, products: lines, status: "جديد" };
-      orders.push(o);
-      items.forEach(x => products[x.index].qty -= x.count);
-      save();
-      const msg = "طلب عالم المرأة\nالاسم: " + name + "\nالهاتف: " + phone +
+      const payload = items.map(x => ({ product_id: products[x.index].id, quantity: x.count }));
+      const whatsappUrl = "https://wa.me/249101783693?text=" + encodeURIComponent(
+        "طلب عالم المرأة\nالاسم: " + name + "\nالهاتف: " + phone +
         "\nالمدينة: " + city + "\nالعنوان: " + address + "\n" +
-        lines.join("\n") + "\nالمجموع: " + total + " جنيه\nالدفع عند الاستلام";
-      window.open("https://wa.me/249101783693?text=" + encodeURIComponent(msg), "_blank");
+        lines.join("\n") + "\nالمجموع: " + total + " جنيه\nالدفع عند الاستلام"
+      );
+      const whatsappWindow = window.open("about:blank", "_blank");
+      const { data: orderId, error } = await db.rpc("create_store_order", {
+        p_customer_name: name,
+        p_phone: phone,
+        p_city: city,
+        p_address: address,
+        p_items: payload
+      });
+      if (error) {
+        if (whatsappWindow) whatsappWindow.close();
+        return alert("لم يتم تسجيل الطلب: " + error.message);
+      }
+      if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
       items = [];
+      await loadProducts();
+      if (adminSession) await loadAdminOrders();
       showCart();
       render();
-      alert("تم تسجيل الطلب وخصم الكمية محلياً");
+      alert("تم تسجيل طلبك بنجاح في قاعدة البيانات. رقم الطلب: " + orderId);
     }
-    function delivered(id) {
-      const o = orders.find(x => x.id === id);
-      if (o) {
-        o.status = "تم التسليم";
-        save();
-        render();
-      }
+    async function delivered(id) {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      if (!confirm("تأكيد تسليم الطلب وإضافة نقاط الولاء؟")) return;
+      const { data, error } = await db.rpc("deliver_order_and_award_points", { p_order_id: id });
+      if (error) return alert("تعذر تحديث الطلب: " + error.message);
+      await loadAdminOrders();
+      alert("تم تسجيل التسليم. النقاط المضافة: " + data);
     }
     render();
   </script>
