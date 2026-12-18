@@ -55,7 +55,24 @@
     @media(min-width:700px){.products{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:18px}.product{padding:13px}.categories{justify-content:center;flex-wrap:wrap}}
     @media(max-width:520px){header{padding:27px 14px 31px;border-radius:0 0 24px 24px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:8px}.product{padding:8px;border-radius:15px}.product img{height:clamp(112px,34vw,165px)}.product h3{font-size:14px}.product p{font-size:12px}.product p:nth-of-type(2){font-size:14px}.product button{font-size:12px;padding:9px 4px}nav{gap:4px;padding:8px 5px}nav button{font-size:11px;padding:9px 3px;margin:2px}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
-  </style>
+  
+    .hero-promo{max-width:1050px;margin:20px auto 16px;padding:24px 20px;border-radius:22px;position:relative;overflow:hidden;color:#fff;background:radial-gradient(circle at 85% 20%,rgba(255,255,255,.2),transparent 25%),linear-gradient(120deg,#71304f,#b84f7b 65%,#d18a9e);box-shadow:0 12px 28px rgba(113,48,79,.16)}
+    .hero-promo:after{content:"✿";position:absolute;left:18px;bottom:-28px;font-size:125px;color:rgba(255,255,255,.12);pointer-events:none}
+    .hero-promo h2{color:#fff;text-align:right;margin:0 0 7px;font-size:clamp(22px,5vw,30px)}
+    .hero-promo p{margin:0 0 13px;color:#ffedf3;max-width:560px}
+    .hero-promo button{background:#fff;color:#783653;box-shadow:none;position:relative;z-index:1}
+    .shelf-title{text-align:right;max-width:1050px;margin:23px auto 0;padding:0 12px;font-size:19px;color:var(--plum)}
+    .shelf-title:after{content:"";display:block;width:42px;height:3px;margin-top:6px;border-radius:5px;background:var(--gold)}
+    .shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px;max-width:1050px;margin:0 auto}
+    .shelf .product{box-shadow:0 6px 18px rgba(113,48,79,.07)}
+    .contact-strip{max-width:1000px;margin:22px auto;padding:18px 14px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:18px}
+    .contact-strip h3{margin:0 0 5px;color:var(--plum)}
+    .contact-strip p{margin:0 0 10px;color:var(--muted);font-size:14px}
+    .whatsapp-float{position:fixed;left:16px;bottom:18px;z-index:30;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#20b968;color:#fff;text-decoration:none;font-size:27px;box-shadow:0 6px 18px rgba(0,0,0,.2);border:3px solid #fff}
+    .whatsapp-float:hover{transform:translateY(-2px);filter:brightness(1.05)}
+    @media(min-width:700px){.shelf{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.hero-promo{padding:32px 34px}}
+    @media(max-width:520px){.hero-promo{margin:13px 9px;padding:20px 16px;border-radius:18px}.hero-promo p{font-size:13px}.shelf{gap:8px;padding:8px}.shelf-title{font-size:17px}.whatsapp-float{width:50px;height:50px;left:12px;bottom:14px}}
+</style>
 </head>
 <body>
   <header>
@@ -71,7 +88,14 @@
   </nav>
 
   <section id="shop">
-    <h2>منتجاتنا</h2>
+    <div class="hero-promo">
+      <h2>أناقتك تبدأ من هنا 🌸</h2>
+      <p>اكتشفي اختيارات عالم المرأة من الأزياء والجمال والإكسسوارات، وتسوقي براحة من مكانك.</p>
+      <button type="button" onclick="document.getElementById('allProductsTitle').scrollIntoView({behavior:'smooth'})">تسوقي الآن</button>
+    </div>
+    <h3 class="shelf-title">وصل حديثاً ✨</h3>
+    <div class="shelf" id="newArrivals"></div>
+    <h2 id="allProductsTitle">تصفحي منتجاتنا</h2>
     <input id="search" placeholder="ابحثي عن منتج" oninput="render()">
     <div class="categories">
       <button onclick="category('الكل')">الكل</button>
@@ -94,7 +118,13 @@
       <button onclick="category('مسابقات وجوائز')">مسابقات وجوائز</button>
     </div>
     <div class="products" id="products"></div>
+    <div class="contact-strip">
+      <h3>نحن هنا لمساعدتك 💗</h3>
+      <p>للاستفسار عن المقاسات أو المنتجات أو الطلبات، تواصلي معنا مباشرة.</p>
+      <a href="https://wa.me/249101783693" target="_blank" rel="noopener" style="text-decoration:none"><button type="button">تواصلي معنا عبر واتساب</button></a>
+    </div>
   </section>
+  <a class="whatsapp-float" href="https://wa.me/249101783693" target="_blank" rel="noopener" aria-label="تواصلي معنا عبر واتساب" title="واتساب">✆</a>
 
   <section id="cartPage" class="hidden">
     <div class="panel">
@@ -283,7 +313,7 @@
         (selected === "الكل" || p.cat === selected) &&
         p.name.toLowerCase().includes(q));
 
-      document.getElementById("products").innerHTML = list.map(p => {
+      const productCard = p => {
         const i = products.indexOf(p);
         return `<div class="product">
           <img src="${escapeHtml(p.img || placeholder(p.name, p.cat))}" alt="${escapeHtml(p.name)}"
@@ -294,7 +324,11 @@
           <p class="${p.qty > 0 ? "stock" : "out"}">${p.qty > 0 ? "المتوفر: " + p.qty : "نفد المخزون"}</p>
           <button ${p.qty <= 0 ? "disabled" : ""} onclick="add(${i})">أضيفي للسلة</button>
         </div>`;
-      }).join("") || "لا توجد منتجات";
+      };
+      document.getElementById("products").innerHTML = list.map(productCard).join("") || "لا توجد منتجات";
+      const newest = products.filter(p => p.active !== false).slice(0,4);
+      const arrivals = document.getElementById("newArrivals");
+      if (arrivals) arrivals.innerHTML = newest.map(productCard).join("") || '<p style="grid-column:1/-1;text-align:center;color:#806f79">ستظهر المنتجات الجديدة هنا عند إضافتها.</p>';
 
       document.getElementById("manage").innerHTML = products.map((p, i) => `
         <p><b>${escapeHtml(p.name)}</b><br>
