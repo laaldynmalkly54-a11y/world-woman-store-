@@ -158,10 +158,22 @@
       </div>
       <div class="panel" style="margin-top:14px">
         <h3>🧾 تنفيذ استبدال النقاط</h3>
-        <p style="font-size:13px;color:#777">ينفذ الاستبدال فعلياً بعد التحقق من رصيد العميل، ويخصم النقاط ويسجل الخصم في عملية واحدة آمنة.</p>
+        <p style="font-size:13px;color:#777">اختر فئة واحدة من الجدول. يتحقق النظام من رصيد العميل، ثم يخصم النقاط ويسجل الخصم في عملية واحدة آمنة.</p>
+        <div style="background:#fff3f7;border-radius:10px;padding:10px;margin:10px 0;line-height:2">
+          <b>جدول استبدال النقاط المعتمد:</b><br>
+          100 نقطة = 1,000 جنيه<br>
+          200 نقطة = 2,500 جنيه<br>
+          500 نقطة = 7,000 جنيه<br>
+          1,000 نقطة = 15,000 جنيه
+        </div>
         <input id="redeemPhone" inputmode="tel" placeholder="رقم هاتف العميل">
-        <input id="redeemPoints" type="number" min="1" step="1" placeholder="عدد النقاط المستبدلة">
-        <input id="redeemDiscount" type="number" min="1" step="0.01" placeholder="قيمة الخصم بالجنيه">
+        <select id="redemptionTier">
+          <option value="">اختر فئة الاستبدال</option>
+          <option value="100|1000">100 نقطة — خصم 1,000 جنيه</option>
+          <option value="200|2500">200 نقطة — خصم 2,500 جنيه</option>
+          <option value="500|7000">500 نقطة — خصم 7,000 جنيه</option>
+          <option value="1000|15000">1,000 نقطة — خصم 15,000 جنيه</option>
+        </select>
         <button type="button" onclick="recordLoyaltyRedemption()">تأكيد الاستبدال وخصم النقاط</button>
         <button type="button" onclick="previewRedemptionReceipt()">👁️ معاينة إيصال تجريبي (بدون خصم)</button>
         <button type="button" onclick="loadLoyaltyRedemptionHistory()">عرض سجل الاستبدالات السابقة</button>
@@ -541,12 +553,11 @@
     async function recordLoyaltyRedemption() {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
       const phone = document.getElementById("redeemPhone").value.trim();
-      const points = Number(document.getElementById("redeemPoints").value);
-      const discount = Number(document.getElementById("redeemDiscount").value);
+      const tier = document.getElementById("redemptionTier").value;
+      const [points, discount] = tier ? tier.split("|").map(Number) : [0, 0];
       const log = document.getElementById("redemptionLog");
       if (!phone) return alert("أدخل رقم هاتف العميل");
-      if (!Number.isInteger(points) || points <= 0) return alert("أدخل عدد نقاط صحيحاً أكبر من صفر");
-      if (!Number.isFinite(discount) || discount <= 0) return alert("أدخل قيمة خصم صحيحة أكبر من صفر");
+      if (!tier || !Number.isInteger(points) || !Number.isFinite(discount)) return alert("اختر فئة استبدال من الجدول المعتمد");
       if (!confirm("تأكيد الاستبدال؟ سيتم خصم النقاط فعلياً من رصيد العميل وتسجيل الخصم، ولا يمكن التراجع عن العملية من هذه الشاشة.")) return;
       log.textContent = "جارٍ التحقق من الرصيد وتنفيذ الاستبدال...";
       const { data, error } = await db.rpc("redeem_loyalty_points", {
@@ -558,12 +569,12 @@
         log.textContent = "لم يتم تنفيذ الاستبدال: " + error.message;
         return;
       }
-      document.getElementById("redeemPoints").value = "";
-      document.getElementById("redeemDiscount").value = "";
+      document.getElementById("redemptionTier").value = "";
       const newBalance = Number(data);
       const receipt = {
         phone, points, discount,
         newBalance,
+        preview: false,
         date: new Date().toLocaleString("ar")
       };
       window.currentRedemptionReceipt = receipt;
@@ -591,6 +602,7 @@
         points: 100,
         discount: 1000,
         newBalance: 250,
+        preview: true,
         date: new Date().toLocaleString("ar")
       };
       window.currentRedemptionReceipt = receipt;
@@ -613,7 +625,10 @@
       if (!receipt) return alert("لا يوجد إيصال استبدال للطباعة");
       const win = window.open("", "_blank");
       if (!win) return alert("اسمح بفتح النوافذ المنبثقة لطباعة الإيصال");
-      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>إيصال استبدال نقاط - عالم المرأة</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#333;line-height:2;max-width:620px;margin:auto}h2,h3{text-align:center;color:#9f285d}.receipt{border:1px solid #e8c5d5;border-radius:12px;padding:20px}p{border-bottom:1px dashed #ddd;padding:5px 0}@media print{body{padding:0}}</style></head><body><div class="receipt"><h2>⭐ متجر عالم المرأة</h2><h3>إيصال استبدال نقاط</h3><p>رقم هاتف العميل: ${escapeHtml(receipt.phone)}</p><p>النقاط المستبدلة: ${receipt.points} نقطة</p><p>قيمة الخصم: ${Number(receipt.discount).toLocaleString("ar")} جنيه</p><p>الرصيد المتبقي: ${Number(receipt.newBalance).toLocaleString("ar")} نقطة</p><p>تاريخ العملية: ${escapeHtml(receipt.date)}</p><h3 style="color:#287a45">تم الاستبدال والخصم بنجاح</h3><p style="text-align:center;border:0">شكراً لتسوقك معنا ❤️</p></div><script>window.onload=()=>window.print()<\/script></body></html>`);
+      const receiptTitle = receipt.preview ? "إيصال استبدال تجريبي" : "إيصال استبدال نقاط";
+      const receiptStatus = receipt.preview ? "معاينة فقط — لم يتم خصم أي نقاط" : "تم الاستبدال والخصم بنجاح";
+      const receiptColor = receipt.preview ? "#9a6700" : "#287a45";
+      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${receiptTitle} - عالم المرأة</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#333;line-height:2;max-width:620px;margin:auto}h2,h3{text-align:center;color:#9f285d}.receipt{border:1px solid #e8c5d5;border-radius:12px;padding:20px}p{border-bottom:1px dashed #ddd;padding:5px 0}@media print{body{padding:0}}</style></head><body><div class="receipt"><h2>⭐ متجر عالم المرأة</h2><h3>${receiptTitle}</h3><p>رقم هاتف العميل: ${escapeHtml(receipt.phone)}</p><p>النقاط المستبدلة: ${receipt.points} نقطة</p><p>قيمة الخصم: ${Number(receipt.discount).toLocaleString("ar")} جنيه</p><p>الرصيد المتبقي: ${Number(receipt.newBalance).toLocaleString("ar")} نقطة</p><p>تاريخ العملية: ${escapeHtml(receipt.date)}</p><h3 style="color:${receiptColor}">${receiptStatus}</h3><p style="text-align:center;border:0">شكراً لتسوقك معنا ❤️</p></div><script>window.onload=()=>window.print()<\\/script></body></html>`);
       win.document.close();
     }
     async function searchLoyaltyCustomer() {
