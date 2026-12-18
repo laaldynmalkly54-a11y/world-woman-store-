@@ -51,6 +51,7 @@
   <nav>
     <button onclick="page('shop')">المتجر</button>
     <button onclick="page('cartPage')">السلة 🛒</button>
+    <button onclick="page('loyaltyPage')">نقاطي ⭐</button>
     <button onclick="page('admin')">المدير</button>
   </nav>
 
@@ -93,6 +94,20 @@
     <textarea id="address" placeholder="العنوان بالتفصيل"></textarea>
     <p style="text-align:center">طريقة الدفع: الدفع عند الاستلام</p>
     <div style="text-align:center"><button onclick="order()">تأكيد الطلب عبر واتساب</button></div>
+  </section>
+
+  <section id="loyaltyPage" class="hidden">
+    <div class="panel" style="max-width:600px;margin:18px auto;text-align:center">
+      <h2>⭐ نقاط الولاء</h2>
+      <p>أهلاً بك في برنامج نقاط عالم المرأة.</p>
+      <div style="background:#fff3f7;border:1px solid #f2c5da;border-radius:12px;padding:14px;margin:12px 0">
+        <h3 style="color:#9f285d;margin-top:0">كيف تجمعين النقاط؟</h3>
+        <p>كل 10,000 جنيه من مشترياتك تمنحك 100 نقطة، وتُضاف النقاط بعد تسليم الطلب.</p>
+      </div>
+      <p style="color:#8b315f;font-weight:bold">نعمل حالياً على تجهيز عرض رصيدك والتحقق الآمن من رقم هاتفك.</p>
+      <p>عرض الرصيد واستبدال النقاط غير متاحين مؤقتاً، حفاظاً على نقاطك وحقوقك.</p>
+      <button onclick="page('shop')">العودة إلى المتجر</button>
+    </div>
   </section>
 
   <section id="admin" class="hidden">
@@ -200,7 +215,7 @@
       localStorage.setItem("wm6_orders", JSON.stringify(orders));
     }
     function page(id) {
-      ["shop", "cartPage", "admin"].forEach(x =>
+      ["shop", "cartPage", "loyaltyPage", "admin"].forEach(x =>
         document.getElementById(x).classList.toggle("hidden", x !== id));
       if (id === "cartPage") showCart();
       if (id === "admin") render();
