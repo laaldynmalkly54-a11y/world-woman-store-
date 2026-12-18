@@ -503,6 +503,18 @@
             التاريخ: ${o.points_awarded_at ? new Date(o.points_awarded_at).toLocaleString("ar") : "غير متوفر"}
           </p>`).join("") : "<p>لا توجد نقاط مسجلة لهذا الرقم في الطلبات المسلّمة.</p>"}
       `;
+      result.insertAdjacentHTML("beforeend", '<div style="text-align:center;margin:14px 0"><button type="button" onclick="printLoyaltyStatement()">🖨️ طباعة كشف الحساب</button></div>');
+    }
+    function printLoyaltyStatement() {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      const result = document.getElementById("loyaltyCustomerResult");
+      if (!result || !result.innerHTML.trim()) return alert("ابحث عن العميل أولاً");
+      const printable = result.cloneNode(true);
+      printable.querySelectorAll("button").forEach(button => button.remove());
+      const win = window.open("", "_blank");
+      if (!win) return alert("اسمح بفتح النوافذ المنبثقة لطباعة الكشف");
+      win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب نقاط العميل - عالم المرأة</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#333;line-height:1.8}h2,h3{color:#9f285d}.panel{border:1px solid #e8c5d5;border-radius:12px;padding:14px;margin-bottom:16px}button{display:none}@media print{body{padding:0}}</style></head><body><h2>⭐ متجر عالم المرأة</h2><h3>كشف حساب نقاط العميل</h3>${printable.innerHTML}<p style="margin-top:30px;font-size:12px;color:#777">تم إنشاء الكشف من لوحة إدارة المتجر.</p><script>window.onload=()=>window.print()<\/script></body></html>`);
+      win.document.close();
     }
     async function delivered(id) {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
