@@ -564,7 +564,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     async function sendAdminPasswordReset() {
       const email = document.getElementById("adminEmail").value.trim().toLowerCase();
       const message = document.getElementById("adminResetMessage");
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         message.textContent = "أدخل البريد الإلكتروني الصحيح أولاً.";
         return;
       }
