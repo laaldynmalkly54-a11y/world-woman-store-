@@ -172,7 +172,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     <h3 class="shelf-title">عروض وخصومات 💝</h3>
     <div class="shelf" id="offersShelf"></div>
     <h2 id="allProductsTitle">تصفحي منتجاتنا</h2>
-    <input id="search" placeholder="ابحثي عن منتج" oninput="render()">
+    <input id="search" type="search" aria-label="البحث عن منتج أو قسم" placeholder="ابحثي عن منتج أو قسم… مثل عباية أو فستان" oninput="render()">
     <div class="categories">
       <button onclick="category('الكل')">الكل</button>
       <button onclick="category('فساتين')">فساتين</button>
@@ -418,13 +418,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       selected = c;
       render();
     }
+    function normalizeSearchText(value) {
+      return String(value || "")
+        .toLocaleLowerCase("ar")
+        .normalize("NFKC")
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+        .replace(/[أإآٱ]/g, "ا")
+        .replace(/ى/g, "ي")
+        .trim();
+    }
     function render() {
       const search = document.getElementById("search");
-      const q = search ? search.value.trim().toLowerCase() : "";
-      const list = products.filter(p =>
-        p.active !== false &&
-        (selected === "الكل" || p.cat === selected) &&
-        p.name.toLowerCase().includes(q));
+      const q = normalizeSearchText(search ? search.value : "");
+      const list = products.filter(p => {
+        const searchableText = normalizeSearchText([p.name, p.cat].join(" "));
+        return p.active !== false &&
+          (selected === "الكل" || p.cat === selected) &&
+          searchableText.includes(q);
+      });
 
       const productCard = p => {
         const i = products.indexOf(p);
