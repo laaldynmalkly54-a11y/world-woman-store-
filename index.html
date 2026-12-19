@@ -158,22 +158,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   <section id="loyaltyPage" class="hidden">
     <div class="panel" style="max-width:620px;margin:18px auto;text-align:center">
       <h2>⭐ نقاطي – عالم المرأة</h2>
-      <p>أدخلي بريدك الإلكتروني، وسنرسل لك رمز تحقق من 6 أرقام. لا تحتاجين إلى كلمة مرور.</p>
+      <p>لمعرفة رصيد نقاطك أو استبدالها، تواصلي مع خدمة عملاء متجر عالم المرأة عبر واتساب.</p>
       <div style="background:#fff3f7;border:1px solid #f2c5da;border-radius:12px;padding:14px;margin:12px 0">
         <h3 style="color:#9f285d;margin-top:0">كيف تجمعين النقاط؟</h3>
         <p>كل 10,000 جنيه من مشترياتك تمنحك 100 نقطة، وتُضاف بعد تسليم الطلب.</p>
+        <p style="margin-bottom:0">يمكنك اختيار فئة استبدال واحدة، وتبقى النقاط غير المستبدلة في رصيدك.</p>
       </div>
-      <div id="loyaltyLoginBox">
-        <input id="loyaltyLoginEmail" type="email" inputmode="email" autocomplete="email" placeholder="البريد الإلكتروني">
-        <button type="button" onclick="sendLoyaltyOtp()">إرسال رمز إلى البريد</button>
-        <div id="loyaltyOtpBox" class="hidden">
-          <input id="loyaltyOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="رمز التحقق المكوّن من 6 أرقام">
-          <button type="button" onclick="verifyLoyaltyOtp()">تأكيد الرمز وعرض نقاطي</button>
-        </div>
-      </div>
-      <div id="loyaltyAccountBox" class="hidden" aria-live="polite"></div>
-      <p id="loyaltyMessage" role="status" style="color:#8b315f"></p>
-      <p style="font-size:13px;color:#806f79">أول مرة فقط؟ بعد التحقق من بريدك، تواصلي مع الإدارة عبر واتساب لربط البريد برقم هاتف طلباتك. لن تحتاجي إلى الربط مرة أخرى.</p>
+      <a href="https://wa.me/249101783693?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%D8%8C%20%D8%A3%D8%B1%D9%8A%D8%AF%20%D9%85%D8%B9%D8%B1%D9%81%D8%A9%20%D8%B1%D8%B5%D9%8A%D8%AF%20%D9%86%D9%82%D8%A7%D8%B7%D9%8A%20%D9%81%D9%8A%20%D9%85%D8%AA%D8%AC%D8%B1%20%D8%B9%D8%A7%D9%84%D9%85%20%D8%A7%D9%84%D9%85%D8%B1%D8%A3%D8%A9." target="_blank" rel="noopener" style="display:inline-block;background:#25a45a;color:#fff;text-decoration:none;padding:12px 22px;border-radius:12px;font-weight:bold;margin:8px">تواصلي معنا عبر واتساب</a>
+      <p style="font-size:13px;color:#806f79">للحفاظ على رصيدك، قد نطلب منك تأكيد رقم الهاتف المستخدم في طلب سابق قبل مشاركة تفاصيل النقاط.</p>
       <button type="button" onclick="page('shop')">العودة إلى المتجر</button>
     </div>
   </section>
@@ -222,12 +214,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       <h2>طلبات الزبائن</h2>
       <div id="orders"></div>
       <div class="panel" style="margin-bottom:14px">
-        <h3>🔗 ربط بريد العميل برقم هاتفه (مرة واحدة)</h3>
-        <p style="font-size:13px;color:#777">لا تربطي البريد إلا بعد أن يؤكد العميل ملكيته له برمز التحقق، وبعد التحقق من رقم هاتفه المسجل في طلب سابق.</p>
-        <input id="loyaltyLinkEmail" type="email" placeholder="بريد العميل الذي تم التحقق منه">
-        <input id="loyaltyLinkPhone" inputmode="tel" placeholder="رقم هاتف العميل المسجل في الطلبات">
-        <button type="button" onclick="adminLinkLoyaltyEmail()">حفظ ربط البريد بالهاتف</button>
-        <div id="loyaltyLinkResult" aria-live="polite"></div>
+        <h3>⭐ إدارة نقاط العملاء بدون تسجيل بريد</h3>
+        <p style="font-size:13px;color:#777">ابحثي عن العميل برقم الهاتف المسجل في طلب سابق، وتأكدي من هويته قبل مشاركة رصيده أو تنفيذ أي استبدال.</p>
       </div>
       <div class="panel">
         <h2>⭐ متابعة نقاط العملاء</h2>
@@ -407,17 +395,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       return null;
     }
     async function refreshLoyaltyAuthState() {
-      const { data: { session } } = await db.auth.getSession();
-      const loginBox = document.getElementById("loyaltyLoginBox");
-      const accountBox = document.getElementById("loyaltyAccountBox");
-      if (session && session.user && session.user.phone) {
-        loginBox.classList.add("hidden");
-        accountBox.classList.remove("hidden");
-        await loadMyLoyaltySummary();
-      } else {
-        loginBox.classList.remove("hidden");
-        accountBox.classList.add("hidden");
-      }
+      // Customer loyalty inquiries are handled through the verified store WhatsApp channel.
+      return;
     }
     async function sendLoyaltyOtp() {
       const message = document.getElementById("loyaltyMessage");
