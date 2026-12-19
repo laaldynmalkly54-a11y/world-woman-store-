@@ -35,6 +35,8 @@
     .categories{display:flex;gap:7px;overflow-x:auto;padding:10px 12px 14px;scrollbar-width:thin;scrollbar-color:#e4bdce transparent}
     .categories button{white-space:nowrap;background:#fff;color:var(--plum);border:1px solid #ecd8e2;box-shadow:none;padding:9px 14px;font-size:13px;border-radius:22px}
     .categories button:hover{background:#faedf3;border-color:#d9a8bf}
+    .categories button.active{background:linear-gradient(135deg,#71304f,#a94d72);color:#fff;border-color:#71304f;box-shadow:0 4px 12px rgba(113,48,79,.18)}
+    #productCount{max-width:1050px;margin:2px auto 0;padding:0 14px;text-align:right;color:var(--muted);font-size:13px}
     .products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:10px;max-width:1050px;margin:0 auto 30px}
     .product{position:relative;min-width:0;background:#fff;padding:10px;border:1px solid #f1e5eb;border-radius:18px;margin:0;overflow:hidden;box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s}
     .product:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(113,48,79,.13)}
@@ -203,6 +205,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       <button onclick="category('ثياب')">ثياب</button>
       <button onclick="category('عروض وخصومات')">عروض وخصومات</button>
     </div>
+    <p id="productCount" aria-live="polite"></p>
     <div class="products" id="products"></div>
     <div class="contact-strip">
       <h3>نحن هنا لمساعدتك 💗</h3>
@@ -551,7 +554,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
             <button class="details-btn" onclick="showProductDetails(${i})" style="grid-column:1/-1">تفاصيل المنتج</button></div>
         </div>`;
       };
-      document.getElementById("products").innerHTML = list.map(productCard).join("") || "لا توجد منتجات";
+      const productCount = document.getElementById("productCount");
+      if (productCount) productCount.textContent = "عرض " + list.length.toLocaleString("ar") + " من المنتجات";
+      document.querySelectorAll(".categories button").forEach(btn => {
+        const active = btn.textContent.trim() === selected;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      document.getElementById("products").innerHTML = list.map(productCard).join("") || "لا توجد منتجات مطابقة للبحث أو القسم المختار";
       const newest = products.filter(p => p.active !== false).slice(0,4);
       const arrivals = document.getElementById("newArrivals");
       if (arrivals) arrivals.innerHTML = newest.map(productCard).join("") || '<p style="grid-column:1/-1;text-align:center;color:#806f79">ستظهر المنتجات الجديدة هنا عند إضافتها.</p>';
