@@ -597,7 +597,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       await db.auth.signOut();
       document.getElementById("passwordRecoveryPanel").classList.add("hidden");
       document.getElementById("loginPanel").classList.remove("hidden");
-      document.getElementById("adminResetMessage").textContent = "تم تحديث كلمة المرور. سجّل الدخول مجدداً ثم أكمل التحقق بخطوتين.";
+      document.getElementById("adminResetMessage").textContent = "تم تحديث كلمة المرور. سجّل الدخول مجدداً.";
       document.getElementById("passwordRecoveryMessage").textContent = "";
     }
     function lockAdminPanel(message) {
@@ -620,12 +620,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         lockAdminPanel("انتهت الجلسة. سجّل الدخول مجدداً.");
         return false;
       }
-      const [{ data: aal, error: aalError }, { data: isAdmin, error: adminError }] = await Promise.all([
-        db.auth.mfa.getAuthenticatorAssuranceLevel(),
-        db.rpc("is_store_admin")
-      ]);
-      if (aalError || adminError || aal?.currentLevel !== "aal2" || isAdmin !== true) {
-        lockAdminPanel("انتهت صلاحية تحقق المدير. أعد تسجيل الدخول وأكمل التحقق بخطوتين.");
+      const { data: isAdmin, error: adminError } = await db.rpc("is_store_admin");
+      if (adminError || isAdmin !== true) {
+        lockAdminPanel("تعذر تأكيد صلاحية المدير. سجّل الدخول مجدداً.");
         return false;
       }
       adminSession = sessionData.session;
@@ -644,42 +641,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         adminSession = null;
         return alert("هذا الحساب غير مسجل كمدير للمتجر");
       }
-      const { data: factorsData, error: factorsError } = await db.auth.mfa.listFactors();
-      if (factorsError) {
+      const { data: rows, error: productsError } = await db.from("products").select("*").order("created_at", { ascending: false });
+      if (productsError) {
         await db.auth.signOut(); adminSession = null;
-        return alert("تعذر فحص التحقق بخطوتين: " + factorsError.message);
+        return alert("تعذر تحميل المنتجات: " + productsError.message);
       }
-      const verifiedTotp = (factorsData.totp || []).find(f => f.status === "verified");
-      if (verifiedTotp) {
-        pendingMfaFactorId = verifiedTotp.id;
-        pendingMfaMode = "challenge";
-        document.getElementById("mfaInstructions").textContent = "افتح Google Authenticator وأدخل الرمز الحالي.";
-        document.getElementById("mfaQr").classList.add("hidden");
-        document.getElementById("mfaSecretBox").classList.add("hidden");
-      } else {
-        const unverifiedTotp = (factorsData.totp || []).find(f => f.status !== "verified");
-        if (unverifiedTotp) {
-          await db.auth.mfa.unenroll({ factorId: unverifiedTotp.id });
-        }
-        const { data: enrolled, error: enrollError } = await db.auth.mfa.enroll({ factorType: "totp", friendlyName: "مدير متجر عالم المرأة" });
-        if (enrollError) {
-          await db.auth.signOut(); adminSession = null;
-          return alert("تعذر تجهيز Google Authenticator: " + enrollError.message);
-        }
-        pendingMfaFactorId = enrolled.id;
-        pendingMfaMode = "enroll";
-        document.getElementById("mfaInstructions").textContent = "افتح Google Authenticator، اختر إضافة حساب ثم إدخال مفتاح إعداد، واكتب المفتاح الظاهر أدناه.";
-        const qr = document.getElementById("mfaQr");
-        qr.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(enrolled.totp.qr_code);
-        qr.classList.remove("hidden");
-        document.getElementById("mfaSecret").textContent = enrolled.totp.secret;
-        document.getElementById("mfaSecretBox").classList.remove("hidden");
-      }
+      products = (rows || []).map(productFromDb);
       document.getElementById("loginPanel").classList.add("hidden");
-      document.getElementById("mfaPanel").classList.remove("hidden");
-      document.getElementById("mfaCode").value = "";
-      document.getElementById("mfaError").textContent = "";
-      document.getElementById("mfaCode").focus();
+      document.getElementById("mfaPanel").classList.add("hidden");
+      document.getElementById("controls").classList.remove("hidden");
+      await loadAdminOrders();
+      render();
+      document.getElementById("password").value = "";
+      alert("تم تسجيل دخول المدير بنجاح.");
     }
     async function copyMfaSecret() {
       const secret = document.getElementById("mfaSecret").textContent;
