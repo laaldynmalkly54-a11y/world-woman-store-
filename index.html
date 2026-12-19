@@ -601,7 +601,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     async function verifyAdminMfa() {
       const code = document.getElementById("mfaCode").value.trim();
       const errorBox = document.getElementById("mfaError");
-      if (!/^\\d{6}$/.test(code)) { errorBox.textContent = "أدخل الرمز المكوّن من 6 أرقام."; return; }
+      if (!/^\d{6}$/.test(code)) { errorBox.textContent = "أدخل الرمز المكوّن من 6 أرقام."; return; }
       if (!pendingMfaFactorId) { errorBox.textContent = "انتهت جلسة التحقق. أعد تسجيل الدخول."; return; }
       errorBox.textContent = "جارٍ التحقق...";
       const { data: challenge, error: challengeError } = await db.auth.mfa.challenge({ factorId: pendingMfaFactorId });
