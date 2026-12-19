@@ -783,6 +783,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const city = document.getElementById("city").value.trim();
       const address = document.getElementById("address").value.trim();
       if (!items.length || !name || !phone || !city || !address) return alert("أكملي البيانات واختاري المنتجات أولاً");
+      const phoneDigits = phone.replace(/\D/g, "");
+      const validSudanesePhone = (phoneDigits.length === 10 && phoneDigits.startsWith("0")) || (phoneDigits.length === 12 && phoneDigits.startsWith("249") && phoneDigits[3] === "9");
+      if (!validSudanesePhone) return alert("رقم الهاتف غير صحيح. أدخلي رقمًا سودانيًا من 10 أرقام يبدأ بصفر، أو بصيغة دولية تبدأ بـ 249.");
       for (const x of items) {
         if (!products[x.index] || !products[x.index].id || products[x.index].qty < x.count) return alert("الكمية غير متوفرة أو المنتج يحتاج تحديثاً");
       }
