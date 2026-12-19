@@ -434,7 +434,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const message = document.getElementById("loyaltyMessage");
       const phone = normalizeLoyaltyPhone(document.getElementById("loyaltyLoginPhone").value);
       const token = document.getElementById("loyaltyOtpCode").value.trim();
-      if (!phone || !/^\\d{6,8}$/.test(token)) {
+      if (!phone || !/^\d{6,8}$/.test(token)) {
         message.textContent = "تأكدي من رقم الهاتف ورمز التحقق.";
         return;
       }
