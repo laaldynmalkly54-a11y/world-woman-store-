@@ -67,6 +67,7 @@ async function loadPublicChallenges(){
  const box=document.getElementById("publicChallenges");
  const {data,error}=await db.from("weekly_challenges").select("id,title,description,reward_points,start_date,end_date").eq("active",true).lte("start_date",today).gte("end_date",today).order("end_date");
  if(error){box.innerHTML='<div class="status">تعذر تحميل التحديات حالياً. حاولي مرة أخرى لاحقاً.</div>';return}
+ currentChallengeRows=data||[];window.publicChallengeCache=currentChallengeRows;
  if(!data?.length){box.innerHTML='<div class="status">لا توجد تحديات فعّالة حالياً. تابعي القسم قريباً 💗</div>';return}
  box.innerHTML=data.map(c=>'<article class="challenge"><h3>'+esc(c.title)+'</h3><p>'+esc(c.description).replaceAll("\n","<br>")+'</p><span class="reward">🎁 الجائزة: '+Number(c.reward_points)+' نقطة</span><p class="muted">من '+esc(c.start_date)+' إلى '+esc(c.end_date)+'</p><button type="button" onclick="joinChallenge(\''+esc(c.id)+'\')">أشارك في التحدي عبر واتساب</button></article>').join("");
 }
