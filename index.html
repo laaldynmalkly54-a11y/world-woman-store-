@@ -156,16 +156,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   </section>
 
   <section id="loyaltyPage" class="hidden">
-    <div class="panel" style="max-width:600px;margin:18px auto;text-align:center">
-      <h2>⭐ نقاط الولاء</h2>
-      <p>أهلاً بك في برنامج نقاط عالم المرأة.</p>
+    <div class="panel" style="max-width:620px;margin:18px auto;text-align:center">
+      <h2>⭐ نقاطي – عالم المرأة</h2>
+      <p>ادخلي رقم الهاتف المستخدم في طلباتك، وسنرسل رمز تحقق لحماية رصيدك.</p>
       <div style="background:#fff3f7;border:1px solid #f2c5da;border-radius:12px;padding:14px;margin:12px 0">
         <h3 style="color:#9f285d;margin-top:0">كيف تجمعين النقاط؟</h3>
-        <p>كل 10,000 جنيه من مشترياتك تمنحك 100 نقطة، وتُضاف النقاط بعد تسليم الطلب.</p>
+        <p>كل 10,000 جنيه من مشترياتك تمنحك 100 نقطة، وتُضاف بعد تسليم الطلب.</p>
       </div>
-      <p style="color:#8b315f;font-weight:bold">نعمل حالياً على تجهيز عرض رصيدك والتحقق الآمن من رقم هاتفك.</p>
-      <p>عرض الرصيد واستبدال النقاط غير متاحين مؤقتاً، حفاظاً على نقاطك وحقوقك.</p>
-      <button onclick="page('shop')">العودة إلى المتجر</button>
+      <div id="loyaltyLoginBox">
+        <input id="loyaltyLoginPhone" inputmode="tel" autocomplete="tel" placeholder="رقم الهاتف (مثال: 09xxxxxxxx)">
+        <button type="button" onclick="sendLoyaltyOtp()">إرسال رمز التحقق</button>
+        <div id="loyaltyOtpBox" class="hidden">
+          <input id="loyaltyOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="رمز التحقق">
+          <button type="button" onclick="verifyLoyaltyOtp()">تأكيد الرمز وعرض نقاطي</button>
+        </div>
+      </div>
+      <div id="loyaltyAccountBox" class="hidden" aria-live="polite"></div>
+      <p id="loyaltyMessage" role="status" style="color:#8b315f"></p>
+      <button type="button" onclick="page('shop')">العودة إلى المتجر</button>
     </div>
   </section>
 
@@ -319,6 +327,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       ["shop", "cartPage", "loyaltyPage", "favoritesPage", "trackPage", "admin"].forEach(x => { const el=document.getElementById(x); if(el) el.classList.toggle("hidden",x!==id); });
       if (id === "cartPage") showCart();
       if (id === "favoritesPage") renderFavorites();
+      if (id === "loyaltyPage") refreshLoyaltyAuthState();
       if (id === "admin") render();
     }
     function category(c) {
@@ -380,6 +389,111 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     function showProductDetails(i){const p=products[i];if(!p)return;const onSale=p.salePrice&&p.salePrice<p.price;const priceHtml=onSale?'<span class="price-sale">'+effectivePrice(p).toLocaleString("ar")+' جنيه</span> <span class="price-old">'+p.price.toLocaleString("ar")+' جنيه</span>':p.price.toLocaleString("ar")+' جنيه';document.getElementById("productModalContent").innerHTML='<img src="'+escapeHtml(p.img||placeholder(p.name,p.cat))+'" alt="'+escapeHtml(p.name)+'"><h2>'+escapeHtml(p.name)+'</h2><p style="text-align:center;color:#806f79">'+escapeHtml(p.cat)+'</p><p style="text-align:center;font-size:20px;font-weight:bold;color:#9d3e6a">'+priceHtml+'</p><p style="text-align:center">'+(p.qty>0?"متوفر حالياً":"نفد المخزون")+'</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button onclick="add('+i+');closeProductDetails()" '+(p.qty<=0?"disabled":"")+ '>أضيفي للسلة</button><button class="favorite-btn" onclick="toggleFavorite('+i+')">❤️ المفضلة</button></div>';document.getElementById("productModal").classList.remove("hidden");}
     function closeProductDetails(){document.getElementById("productModal").classList.add("hidden");}
     async function trackOrder(){const id=document.getElementById("trackOrderId").value.trim();const phone=document.getElementById("trackPhone").value.trim();const result=document.getElementById("trackResult");if(!id||!phone)return alert("أدخلي رقم الطلب ورقم الهاتف");result.textContent="جارٍ التحقق من الطلب...";const {data,error}=await db.rpc("track_store_order",{p_order_id:id,p_phone:phone});if(error){result.textContent="تعذر التحقق الآن. راجعي رقم الطلب وحاولي مرة أخرى.";return;}const row=Array.isArray(data)?data[0]:data;if(!row){result.textContent="لم نعثر على طلب مطابق. تأكدي من رقم الطلب ورقم الهاتف المستخدم عند الشراء.";return;}const statusText=row.status==="تم التسليم"?"تم تسليم طلبك بنجاح 💗":row.status==="جديد"?"تم استلام طلبك، وهو بانتظار التجهيز.":"حالة الطلب: "+row.status;result.innerHTML='<div class="track-result"><b>'+escapeHtml(statusText)+'</b><br>رقم الطلب: '+escapeHtml(id)+'<br>قيمة الطلب: '+Number(row.total).toLocaleString("ar")+' جنيه<br>تاريخ الطلب: '+(row.created_at?new Date(row.created_at).toLocaleString("ar"):"غير متوفر")+'</div>';}
+    function normalizeLoyaltyPhone(raw) {
+      const digits = String(raw || "").replace(/[^0-9]/g, "");
+      if (digits.startsWith("249") && digits.length >= 12) return "+" + digits;
+      if (digits.startsWith("0") && digits.length === 10) return "+249" + digits.slice(1);
+      if (digits.length === 9 && /^[19]/.test(digits)) return "+249" + digits;
+      if (String(raw || "").trim().startsWith("+") && digits.length >= 10) return "+" + digits;
+      return null;
+    }
+    async function refreshLoyaltyAuthState() {
+      const { data: { session } } = await db.auth.getSession();
+      const loginBox = document.getElementById("loyaltyLoginBox");
+      const accountBox = document.getElementById("loyaltyAccountBox");
+      if (session && session.user && session.user.phone) {
+        loginBox.classList.add("hidden");
+        accountBox.classList.remove("hidden");
+        await loadMyLoyaltySummary();
+      } else {
+        loginBox.classList.remove("hidden");
+        accountBox.classList.add("hidden");
+      }
+    }
+    async function sendLoyaltyOtp() {
+      const message = document.getElementById("loyaltyMessage");
+      const phone = normalizeLoyaltyPhone(document.getElementById("loyaltyLoginPhone").value);
+      if (!phone) {
+        message.textContent = "أدخلي رقم سوداني صحيح يبدأ بـ 09، أو رقم دولي يبدأ بعلامة +.";
+        return;
+      }
+      message.textContent = "جارٍ إرسال رمز التحقق...";
+      const { error } = await db.auth.signInWithOtp({
+        phone,
+        options: { shouldCreateUser: true }
+      });
+      if (error) {
+        message.textContent = "تعذر إرسال الرمز. قد يحتاج المتجر إلى تفعيل خدمة رسائل التحقق أولاً. " + error.message;
+        return;
+      }
+      document.getElementById("loyaltyLoginPhone").value = phone;
+      document.getElementById("loyaltyOtpBox").classList.remove("hidden");
+      message.textContent = "أرسلنا الرمز إذا كانت خدمة الرسائل مفعّلة. افحصي رسائلك وأدخلي الرمز هنا.";
+    }
+    async function verifyLoyaltyOtp() {
+      const message = document.getElementById("loyaltyMessage");
+      const phone = normalizeLoyaltyPhone(document.getElementById("loyaltyLoginPhone").value);
+      const token = document.getElementById("loyaltyOtpCode").value.trim();
+      if (!phone || !/^\\d{6,8}$/.test(token)) {
+        message.textContent = "تأكدي من رقم الهاتف ورمز التحقق.";
+        return;
+      }
+      message.textContent = "جارٍ التحقق...";
+      const { error } = await db.auth.verifyOtp({ phone, token, type: "sms" });
+      if (error) {
+        message.textContent = "الرمز غير صحيح أو انتهت صلاحيته. " + error.message;
+        return;
+      }
+      document.getElementById("loyaltyLoginBox").classList.add("hidden");
+      document.getElementById("loyaltyAccountBox").classList.remove("hidden");
+      await loadMyLoyaltySummary();
+    }
+    async function loadMyLoyaltySummary() {
+      const box = document.getElementById("loyaltyAccountBox");
+      const message = document.getElementById("loyaltyMessage");
+      box.innerHTML = "<p>جارٍ تحميل رصيدك...</p>";
+      const { data, error } = await db.rpc("get_my_loyalty_summary");
+      if (error) {
+        box.innerHTML = "";
+        message.textContent = "تعذر تحميل النقاط. " + error.message;
+        return;
+      }
+      const summary = data || {};
+      const ordersHtml = (summary.orders || []).map(item => `
+        <p style="text-align:right;border-bottom:1px solid #f0e3e9;padding:9px">
+          الطلب: ${escapeHtml(item.order_number || "—")}<br>
+          النقاط المضافة: <b>${Number(item.points_awarded || 0).toLocaleString("ar")}</b><br>
+          قيمة الطلب: ${Number(item.total || 0).toLocaleString("ar")} جنيه<br>
+          التاريخ: ${item.points_awarded_at ? new Date(item.points_awarded_at).toLocaleDateString("ar") : "—"}
+        </p>`).join("") || "<p>لا توجد نقاط مكتسبة من طلبات مسلّمة حتى الآن.</p>";
+      const redemptionsHtml = (summary.redemptions || []).map(item => `
+        <p style="text-align:right;border-bottom:1px solid #f0e3e9;padding:9px">
+          النقاط المستبدلة: <b>${Number(item.points_redeemed || 0).toLocaleString("ar")}</b><br>
+          الخصم: ${Number(item.discount_amount || 0).toLocaleString("ar")} جنيه<br>
+          التاريخ: ${item.created_at ? new Date(item.created_at).toLocaleDateString("ar") : "—"}
+        </p>`).join("") || "<p>لا توجد عمليات استبدال سابقة.</p>";
+      box.innerHTML = `
+        <div style="background:#fff3f7;border:1px solid #f2c5da;border-radius:14px;padding:15px;margin:12px 0">
+          <p style="margin:0;color:#806f79">رصيدك الحالي</p>
+          <h2 style="font-size:34px;margin:4px;color:#9f285d">${Number(summary.current_points || 0).toLocaleString("ar")} نقطة ⭐</h2>
+          <p style="margin:4px 0">إجمالي النقاط المكتسبة: ${Number(summary.total_earned || 0).toLocaleString("ar")}</p>
+          <p style="margin:4px 0;font-size:12px;color:#806f79">رقم الهاتف الموثّق: ${escapeHtml(summary.phone || "")}</p>
+        </div>
+        <h3 style="color:#9f285d">النقاط المكتسبة</h3>${ordersHtml}
+        <h3 style="color:#9f285d">سجل الاستبدال</h3>${redemptionsHtml}
+        <button type="button" onclick="loadMyLoyaltySummary()">تحديث الرصيد</button>
+        <button type="button" onclick="logoutLoyalty()">تسجيل الخروج</button>
+      `;
+      message.textContent = "";
+    }
+    async function logoutLoyalty() {
+      await db.auth.signOut();
+      document.getElementById("loyaltyAccountBox").classList.add("hidden");
+      document.getElementById("loyaltyLoginBox").classList.remove("hidden");
+      document.getElementById("loyaltyOtpBox").classList.add("hidden");
+      document.getElementById("loyaltyOtpCode").value = "";
+      document.getElementById("loyaltyMessage").textContent = "تم تسجيل الخروج من حساب النقاط.";
+    }
     function add(i) {
       if (!products[i] || products[i].qty <= 0) return alert("المنتج غير متوفر");
       let existing = items.find(x => x.index === i);
