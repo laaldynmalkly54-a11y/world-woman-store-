@@ -293,6 +293,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         <button onclick="addProduct()">حفظ المنتج</button>
       </div>
       <h2>إدارة المنتجات والمخزون</h2>
+      <input id="adminProductSearch" type="search" aria-label="البحث في منتجات لوحة المدير" placeholder="ابحثي باسم المنتج أو القسم…" oninput="render()">
       <div id="manage"></div>
       <h2>طلبات الزبائن</h2>
       <div id="orders"></div>
@@ -466,12 +467,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const offersShelf = document.getElementById("offersShelf");
       if (offersShelf) offersShelf.innerHTML = offers.map(productCard).join("") || '<p style="grid-column:1/-1;text-align:center;color:#806f79">لا توجد عروض حالياً. تابعي الجديد قريباً 💗</p>';
 
-      document.getElementById("manage").innerHTML = products.map((p, i) => `
-        <p><b>${escapeHtml(p.name)}</b><br>
-        السعر: ${p.price} جنيه ${p.salePrice ? "| سعر العرض: " + p.salePrice + " جنيه" : ""} | الكمية: ${p.qty}<br>
-        <button onclick="edit(${i})">تعديل</button>
-        <button onclick="changeStock(${i})">تغيير الكمية</button>
-        <button onclick="removeProduct(${i})">حذف</button></p>`).join("");
+      const adminSearch = document.getElementById("adminProductSearch");
+      const adminQuery = normalizeSearchText(adminSearch ? adminSearch.value : "");
+      const managedProducts = products.map((p, i) => ({p, i})).filter(({p}) =>
+        normalizeSearchText([p.name, p.cat].join(" ")).includes(adminQuery)
+      );
+      document.getElementById("manage").innerHTML = managedProducts.map(({p, i}) => `
+        <div class="panel admin-product-row" style="margin:10px 0;padding:12px;text-align:right">
+          <b>${escapeHtml(p.name)}</b>
+          <p style="margin:6px 0;color:#806f79">${escapeHtml(p.cat)} · ${p.qty > 0 ? "متوفر: " + p.qty : "نفد المخزون"}</p>
+          <p style="margin:6px 0">السعر: ${Number(p.price).toLocaleString("ar")} جنيه ${p.salePrice ? "| العرض: " + Number(p.salePrice).toLocaleString("ar") + " جنيه" : ""}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button onclick="edit(${i})">تعديل البيانات</button>
+            <button onclick="changeStock(${i})">تحديث الكمية</button>
+            <button type="button" onclick="removeProduct(${i})" style="background:#8b4356">حذف المنتج</button>
+          </div>
+        </div>`).join("") || '<p style="text-align:center;color:#806f79">لا توجد منتجات مطابقة للبحث.</p>';
 
       document.getElementById("orders").innerHTML = orders.map(o => `
         <p><b>رقم الطلب: ${escapeHtml(o.order_number || "غير متوفر")}</b><br>
