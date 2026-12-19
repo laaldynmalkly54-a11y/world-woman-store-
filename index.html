@@ -421,15 +421,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     let dbProducts = true;
     let adminSession = null;
-    const productFromDb = p => ({ id:p.id, name:p.name, price:Number(p.price), salePrice:p.sale_price == null ? null : Number(p.sale_price), costPrice:p.cost_price == null ? null : Number(p.cost_price), qty:Number(p.quantity), cat:p.category, img:p.image_url || "", active:p.active });
+    const productFromDb = p => ({ id:p.id, name:p.name, price:Number(p.price), salePrice:p.sale_price == null ? null : Number(p.sale_price), qty:Number(p.quantity), cat:p.category, img:p.image_url || "", active:p.active });
     const effectivePrice = p => Number(p.salePrice || p.price);
     const favoriteKey = p => String(p.id || p.name);
     let favorites = get("wm6_favorites", []);
     async function loadProducts() {
-      const {data,error} = await db.from("products").select("*").eq("active",true).order("created_at",{ascending:false});
+      const {data,error} = await db.from("products").select("id,name,price,sale_price,quantity,category,image_url,active,created_at,updated_at").eq("active",true).order("created_at",{ascending:false});
       if (error) throw error;
       products = (data || []).map(productFromDb);
       render();
+    }
+    async function loadAdminProductCosts() {
+      if (!adminSession) return;
+      const {data,error} = await db.rpc("admin_get_product_costs");
+      if (error) throw error;
+      const costs = new Map((data || []).map(row => [row.product_id, Number(row.cost_price)]));
+      products.forEach(product => { product.costPrice = costs.has(product.id) ? costs.get(product.id) : null; });
     }
     async function loadAdminSalesSummary() {
       const box = document.getElementById("adminSalesSummary");
@@ -770,6 +777,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         return alert("تعذر تحميل المنتجات: " + productsError.message);
       }
       products = (rows || []).map(productFromDb);
+      try { await loadAdminProductCosts(); } catch (costError) { await db.auth.signOut(); adminSession = null; return alert("تعذر تحميل تكاليف المنتجات: " + costError.message); }
       document.getElementById("loginPanel").classList.add("hidden");
       document.getElementById("mfaPanel").classList.add("hidden");
       document.getElementById("controls").classList.remove("hidden");
@@ -910,10 +918,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
           imageUrl = publicData.publicUrl;
         }
         const { data, error } = await db.from("products").insert({
-          name, price, sale_price: salePrice, cost_price: costPrice, quantity: qty, category: cat, image_url: imageUrl, active: true
+          name, price, sale_price: salePrice, quantity: qty, category: cat, image_url: imageUrl, active: true
         }).select("*").single();
         if (error) throw error;
-        products.unshift(productFromDb(data));
+        const { error: costError } = await db.rpc("admin_set_product_cost", {p_product_id:data.id,p_cost_price:costPrice});
+        if (costError) throw costError;
+        const newProduct = productFromDb(data); newProduct.costPrice = costPrice; products.unshift(newProduct);
       } catch (error) {
         return alert("لم يتم حفظ المنتج: " + (error.message || "حدث خطأ"));
       }
@@ -971,9 +981,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
           if (uploadError) throw uploadError;
           imageUrl = db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
         }
-        const { data, error } = await db.from("products").update({ name, price, sale_price: salePrice, cost_price: costPrice, category, image_url: imageUrl }).eq("id", p.id).select("*").single();
+        const { data, error } = await db.from("products").update({ name, price, sale_price: salePrice, category, image_url: imageUrl }).eq("id", p.id).select("*").single();
         if (error) throw error;
-        products[i] = productFromDb(data);
+        const { error: costError } = await db.rpc("admin_set_product_cost", {p_product_id:p.id,p_cost_price:costPrice});
+        if (costError) throw costError;
+        products[i] = productFromDb(data); products[i].costPrice = costPrice;
         closeEditProduct(); render();
         alert("تم تعديل بيانات المنتج وحفظها بنجاح");
       } catch (error) {
