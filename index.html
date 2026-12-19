@@ -569,7 +569,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         return;
       }
       message.textContent = "جارٍ إرسال رابط الاستعادة...";
-      const { error } = await db.auth.resetPasswordForEmail(email);
+      const redirectTo = location.origin + location.pathname;
+      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
       message.textContent = error
         ? "تعذر إرسال رابط الاستعادة. حاول لاحقاً أو تواصل مع الدعم."
         : "إذا كان البريد مسجلاً، فسيصلك رابط آمن لاستعادة كلمة المرور.";
