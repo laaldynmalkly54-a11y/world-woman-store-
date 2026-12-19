@@ -892,7 +892,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const price = Number(document.getElementById("price").value);
       const saleInput = document.getElementById("salePrice").value.trim();
       const salePrice = saleInput ? Number(saleInput) : null;
-      const costPrice = Number(document.getElementById("costPrice").value);
+      const costInput = document.getElementById("costPrice").value.trim();
+      const costPrice = costInput === "" ? NaN : Number(costInput);
       const qty = Number(document.getElementById("quantity").value);
       const cat = document.getElementById("cat").value;
       const file = document.getElementById("photoFile").files[0];
@@ -952,7 +953,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const saleInput = document.getElementById("editProductSale").value.trim();
       const salePrice = saleInput ? Number(saleInput) : null;
       const category = document.getElementById("editProductCategory").value;
-      const costPrice = Number(document.getElementById("editProductCost").value);
+      const costInput = document.getElementById("editProductCost").value.trim();
+      const costPrice = costInput === "" ? NaN : Number(costInput);
       const file = document.getElementById("editProductImage").files[0];
       if (!name || !Number.isFinite(price) || price <= 0) return alert("أدخلي اسم المنتج وسعراً صحيحاً");
       if (!Number.isFinite(costPrice) || costPrice < 0) return alert("أدخلي سعر تكلفة صحيحاً، ويمكن أن يكون صفراً");
