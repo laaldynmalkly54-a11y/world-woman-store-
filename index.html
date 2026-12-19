@@ -569,8 +569,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         return;
       }
       message.textContent = "جارٍ إرسال رابط الاستعادة...";
-      const redirectTo = location.origin + location.pathname;
-      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+      const { error } = await db.auth.resetPasswordForEmail(email);
       message.textContent = error
         ? "تعذر إرسال رابط الاستعادة. حاول لاحقاً أو تواصل مع الدعم."
         : "إذا كان البريد مسجلاً، فسيصلك رابط آمن لاستعادة كلمة المرور.";
@@ -765,6 +764,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         Promise.resolve().then(() => verifyAdminSessionState());
       }
     });
+    if (new URLSearchParams(location.hash.slice(1)).get("type") === "recovery") {
+      document.getElementById("controls").classList.add("hidden");
+      document.getElementById("loginPanel").classList.add("hidden");
+      document.getElementById("mfaPanel").classList.add("hidden");
+      document.getElementById("passwordRecoveryPanel").classList.remove("hidden");
+      page("admin");
+    }
     window.addEventListener("pageshow", () => {
       if (adminSession) Promise.resolve().then(() => verifyAdminSessionState());
     });
