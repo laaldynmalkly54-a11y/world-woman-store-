@@ -178,6 +178,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       <input id="adminEmail" type="email" value="laaldynmalkly54@gmail.com" placeholder="البريد الإلكتروني للمدير"><input id="password" type="password" placeholder="كلمة مرور حساب المدير">
       <button onclick="login()">دخول</button>
     </div>
+    <div id="mfaPanel" class="panel hidden" style="text-align:center">
+      <h3>التحقق بخطوتين للمدير</h3>
+      <p id="mfaInstructions">أدخل الرمز الظاهر في تطبيق Google Authenticator.</p>
+      <img id="mfaQr" class="hidden" alt="رمز ربط Google Authenticator" style="width:220px;max-width:100%;background:#fff;padding:8px;border-radius:8px">
+      <div id="mfaSecretBox" class="hidden" style="background:#fff3f7;padding:12px;border-radius:8px;overflow-wrap:anywhere">
+        <p>مفتاح الإعداد اليدوي — أدخله في Google Authenticator واختر إدخال مفتاح إعداد:</p>
+        <strong id="mfaSecret"></strong>
+        <button type="button" onclick="copyMfaSecret()">نسخ مفتاح الإعداد</button>
+      </div>
+      <input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="رمز التحقق المكوّن من 6 أرقام">
+      <button type="button" onclick="verifyAdminMfa()">تأكيد الرمز</button>
+      <button type="button" onclick="cancelAdminMfa()" style="background:#777">إلغاء والعودة</button>
+      <p id="mfaError" role="status" aria-live="polite"></p>
+    </div>
     <div id="controls" class="hidden">
       <div style="text-align:left;margin:10px 0">
         <button type="button" onclick="logoutAdmin()" style="background:#777">تسجيل خروج المدير</button>
@@ -527,6 +541,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       if (x.count <= 0) items.splice(i, 1);
       showCart();
     }
+    let pendingMfaFactorId = null;
+    let pendingMfaMode = null;
     async function login() {
       const email = document.getElementById("adminEmail").value.trim();
       const password = document.getElementById("password").value;
@@ -534,31 +550,109 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const { data, error } = await db.auth.signInWithPassword({ email, password });
       if (error) return alert("تعذر تسجيل الدخول: " + error.message);
       adminSession = data.session;
-      const { data: admin, error: adminError } = await db.from("admin_users").select("user_id").eq("user_id", data.user.id).maybeSingle();
-      if (adminError || !admin) {
+      const { data: isAdmin, error: adminError } = await db.rpc("is_admin_account");
+      if (adminError || isAdmin !== true) {
         await db.auth.signOut();
         adminSession = null;
         return alert("هذا الحساب غير مسجل كمدير للمتجر");
       }
+      const { data: factorsData, error: factorsError } = await db.auth.mfa.listFactors();
+      if (factorsError) {
+        await db.auth.signOut(); adminSession = null;
+        return alert("تعذر فحص التحقق بخطوتين: " + factorsError.message);
+      }
+      const verifiedTotp = (factorsData.totp || []).find(f => f.status === "verified");
+      if (verifiedTotp) {
+        pendingMfaFactorId = verifiedTotp.id;
+        pendingMfaMode = "challenge";
+        document.getElementById("mfaInstructions").textContent = "افتح Google Authenticator وأدخل الرمز الحالي.";
+        document.getElementById("mfaQr").classList.add("hidden");
+        document.getElementById("mfaSecretBox").classList.add("hidden");
+      } else {
+        const unverifiedTotp = (factorsData.totp || []).find(f => f.status !== "verified");
+        if (unverifiedTotp) {
+          await db.auth.mfa.unenroll({ factorId: unverifiedTotp.id });
+        }
+        const { data: enrolled, error: enrollError } = await db.auth.mfa.enroll({ factorType: "totp", friendlyName: "مدير متجر عالم المرأة" });
+        if (enrollError) {
+          await db.auth.signOut(); adminSession = null;
+          return alert("تعذر تجهيز Google Authenticator: " + enrollError.message);
+        }
+        pendingMfaFactorId = enrolled.id;
+        pendingMfaMode = "enroll";
+        document.getElementById("mfaInstructions").textContent = "افتح Google Authenticator، اختر إضافة حساب ثم إدخال مفتاح إعداد، واكتب المفتاح الظاهر أدناه.";
+        const qr = document.getElementById("mfaQr");
+        qr.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(enrolled.totp.qr_code);
+        qr.classList.remove("hidden");
+        document.getElementById("mfaSecret").textContent = enrolled.totp.secret;
+        document.getElementById("mfaSecretBox").classList.remove("hidden");
+      }
+      document.getElementById("loginPanel").classList.add("hidden");
+      document.getElementById("mfaPanel").classList.remove("hidden");
+      document.getElementById("mfaCode").value = "";
+      document.getElementById("mfaError").textContent = "";
+      document.getElementById("mfaCode").focus();
+    }
+    async function copyMfaSecret() {
+      const secret = document.getElementById("mfaSecret").textContent;
+      try { await navigator.clipboard.writeText(secret); alert("تم نسخ المفتاح. لا ترسله لأي شخص."); }
+      catch (_) { alert("انسخ المفتاح يدوياً، ولا تشاركه مع أي شخص."); }
+    }
+    async function verifyAdminMfa() {
+      const code = document.getElementById("mfaCode").value.trim();
+      const errorBox = document.getElementById("mfaError");
+      if (!/^\\d{6}$/.test(code)) { errorBox.textContent = "أدخل الرمز المكوّن من 6 أرقام."; return; }
+      if (!pendingMfaFactorId) { errorBox.textContent = "انتهت جلسة التحقق. أعد تسجيل الدخول."; return; }
+      errorBox.textContent = "جارٍ التحقق...";
+      const { data: challenge, error: challengeError } = await db.auth.mfa.challenge({ factorId: pendingMfaFactorId });
+      if (challengeError) { errorBox.textContent = "تعذر إنشاء التحدي: " + challengeError.message; return; }
+      const { error: verifyError } = await db.auth.mfa.verify({ factorId: pendingMfaFactorId, challengeId: challenge.id, code });
+      if (verifyError) { errorBox.textContent = "الرمز غير صحيح أو انتهت صلاحيته. حاول برمز جديد."; return; }
+      const { data: aal, error: aalError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError || aal.currentLevel !== "aal2") {
+        errorBox.textContent = "لم يكتمل مستوى التحقق الثاني. حاول مرة أخرى.";
+        return;
+      }
+      const { data: sessionData } = await db.auth.getSession();
+      adminSession = sessionData.session;
+      pendingMfaFactorId = null; pendingMfaMode = null;
+      document.getElementById("mfaSecret").textContent = "";
+      document.getElementById("mfaPanel").classList.add("hidden");
+      document.getElementById("mfaQr").classList.add("hidden");
+      document.getElementById("mfaSecretBox").classList.add("hidden");
       const { data: rows, error: productsError } = await db.from("products").select("*").order("created_at", { ascending: false });
       if (productsError) {
-        await db.auth.signOut();
-        adminSession = null;
-        return alert("تعذر تحميل المنتجات: " + productsError.message);
+        await db.auth.signOut(); adminSession = null;
+        document.getElementById("loginPanel").classList.remove("hidden");
+        return alert("تعذر تحميل المنتجات بعد التحقق: " + productsError.message);
       }
       products = (rows || []).map(productFromDb);
-      document.getElementById("loginPanel").classList.add("hidden");
       document.getElementById("controls").classList.remove("hidden");
       await loadAdminOrders();
       render();
-      alert("مرحباً بك في لوحة المدير");
+      document.getElementById("password").value = "";
+      alert("تم التحقق بخطوتين. مرحباً بك في لوحة المدير.");
+    }
+    async function cancelAdminMfa() {
+      pendingMfaFactorId = null; pendingMfaMode = null;
+      await db.auth.signOut();
+      adminSession = null;
+      document.getElementById("mfaSecret").textContent = "";
+      document.getElementById("mfaPanel").classList.add("hidden");
+      document.getElementById("loginPanel").classList.remove("hidden");
+      document.getElementById("password").value = "";
+      document.getElementById("mfaCode").value = "";
     }
     async function logoutAdmin() {
       const { error } = await db.auth.signOut();
       adminSession = null;
       document.getElementById("controls").classList.add("hidden");
+      document.getElementById("mfaPanel").classList.add("hidden");
       document.getElementById("loginPanel").classList.remove("hidden");
       document.getElementById("password").value = "";
+      document.getElementById("mfaCode").value = "";
+      document.getElementById("mfaSecret").textContent = "";
+      pendingMfaFactorId = null; pendingMfaMode = null;
       if (error) {
         alert("تم إخفاء لوحة المدير، لكن تعذر تأكيد تسجيل الخروج: " + error.message);
       } else {
