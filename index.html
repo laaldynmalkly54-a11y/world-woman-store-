@@ -321,6 +321,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       <h2>إدارة المنتجات والمخزون</h2>
       <input id="adminProductSearch" type="search" aria-label="البحث في منتجات لوحة المدير" placeholder="ابحثي باسم المنتج أو القسم…" oninput="render()">
       <div id="manage"></div>
+      <h2>تقارير المبيعات</h2>
+      <section id="adminSalesSummary" class="feature-panel" aria-live="polite">
+        <p style="text-align:center;color:#786873">جارٍ تحميل ملخص المبيعات...</p>
+      </section>
       <h2>طلبات الزبائن</h2>
       <input id="adminOrderSearch" type="search" aria-label="البحث في الطلبات" placeholder="ابحثي برقم الطلب أو هاتف العميل…" oninput="render()">
       <select id="adminOrderStatus" aria-label="تصفية الطلبات حسب الحالة" onchange="render()">
@@ -423,11 +427,41 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       products = (data || []).map(productFromDb);
       render();
     }
+    async function loadAdminSalesSummary() {
+      const box = document.getElementById("adminSalesSummary");
+      if (!box || !adminSession) return;
+      const delivered = orders.filter(o => o.status === "تم التسليم");
+      const deliveredTotal = delivered.reduce((sum,o) => sum + (Number(o.total) || 0), 0);
+      const pending = orders.filter(o => o.status === "جديد" || o.status === "قيد التجهيز").length;
+      const deliveredIds = new Set(delivered.map(o => o.id));
+      let bestProduct = null;
+      let itemError = false;
+      if (deliveredIds.size) {
+        const {data,error} = await db.from("order_items").select("order_id,product_name,quantity").in("order_id", Array.from(deliveredIds));
+        if (error) { console.error("Sales item summary:", error); itemError = true; }
+        else {
+          const totals = new Map();
+          (data || []).forEach(item => {
+            const name = item.product_name || "منتج غير معروف";
+            totals.set(name, (totals.get(name) || 0) + Number(item.quantity || 0));
+          });
+          bestProduct = Array.from(totals.entries()).sort((a,b) => b[1]-a[1])[0] || null;
+        }
+      }
+      box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center">' +
+        '<div class="panel" style="margin:0;padding:12px"><b>إجمالي المبيعات المسلّمة</b><div style="font-size:20px;color:#9d3e6a;font-weight:800">' + deliveredTotal.toLocaleString("ar") + ' جنيه</div></div>' +
+        '<div class="panel" style="margin:0;padding:12px"><b>عدد الطلبات</b><div style="font-size:20px;color:#9d3e6a;font-weight:800">' + orders.length.toLocaleString("ar") + '</div></div>' +
+        '<div class="panel" style="margin:0;padding:12px"><b>طلبات تم تسليمها</b><div style="font-size:20px;color:#16834b;font-weight:800">' + delivered.length.toLocaleString("ar") + '</div></div>' +
+        '<div class="panel" style="margin:0;padding:12px"><b>طلبات قيد المتابعة</b><div style="font-size:20px;color:#9d3e6a;font-weight:800">' + pending.toLocaleString("ar") + '</div></div></div>' +
+        '<p style="margin:12px 2px 0;text-align:center">الأكثر مبيعاً بين الطلبات المسلّمة: <b>' + (itemError ? "تعذر تحميل تفاصيل المنتجات" : bestProduct ? escapeHtml(bestProduct[0]) + " (" + bestProduct[1].toLocaleString("ar") + " قطعة)" : "لا توجد مبيعات مسلّمة بعد") + '</b></p>' +
+        '<p style="font-size:12px;color:#786873;text-align:center;margin:8px 0 0">الأرقام تراكمية لكل الطلبات المسجلة. المبيعات محسوبة للطلبات المسلّمة فقط، وليست الأرباح.</p>';
+    }
     async function loadAdminOrders() {
       if (!adminSession) return;
       const {data,error} = await db.from("orders").select("id,order_number,customer_name,phone,city,address,total,status,created_at").order("created_at",{ascending:false});
       if (error) { console.error(error); alert("تعذر تحميل الطلبات: " + error.message); return; }
       orders = (data || []).map(o => ({id:o.id,order_number:o.order_number,name:o.customer_name,phone:o.phone,city:o.city,address:o.address,total:Number(o.total),status:o.status,created_at:o.created_at}));
+      await loadAdminSalesSummary();
       render();
     }
 
