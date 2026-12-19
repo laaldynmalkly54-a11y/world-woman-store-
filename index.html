@@ -212,6 +212,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   </section>
   <a class="whatsapp-float" href="https://wa.me/249101783693" target="_blank" rel="noopener" aria-label="تواصلي معنا عبر واتساب" title="واتساب">✆</a>
 
+  <div id="editProductModal" class="modal-backdrop hidden"></div>
+
   <div id="productModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeProductDetails()"><div class="product-modal" role="dialog" aria-modal="true" aria-label="تفاصيل المنتج"><button class="modal-close" onclick="closeProductDetails()">إغلاق ✕</button><div id="productModalContent"></div></div></div>
 
   <section id="cartPage" class="hidden">
@@ -879,21 +881,55 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       document.getElementById("photoPreview").classList.add("hidden");
       alert("تم حفظ المنتج في قاعدة البيانات وظهر في المتجر");
     }
+    const productCategories = ["فساتين","عبايات","حقائب","أحذية","إكسسوارات","مكياج وعطور","دراعات","جلبابات","أطفالي أولاد","أطفالي بنات","بخور","كريمات","تونكات","ملابس داخلية","ثياب","عروض وخصومات"];
+    function closeEditProduct() { document.getElementById("editProductModal")?.classList.add("hidden"); }
     async function edit(i) {
       if (!adminSession || !products[i]?.id) return alert("سجّل دخول المدير أولاً");
-      const name = prompt("اسم المنتج", products[i].name);
-      if (name === null) return;
-      const price = Number(prompt("السعر الأصلي", products[i].price));
-      if (!name.trim() || price <= 0) return alert("بيانات غير صحيحة");
-      const saleInput = prompt("سعر العرض (اتركيه فارغاً لإلغاء العرض)", products[i].salePrice || "");
-      if (saleInput === null) return;
-      const salePrice = saleInput.trim() ? Number(saleInput) : null;
+      const p = products[i];
+      const modal = document.getElementById("editProductModal");
+      const categoryOptions = productCategories.map(cat => '<option value="' + escapeHtml(cat) + '"' + (p.cat === cat ? " selected" : "") + '>' + escapeHtml(cat) + '</option>').join("");
+      modal.innerHTML = '<div class="product-modal" role="dialog" aria-modal="true" aria-labelledby="editProductTitle"><button type="button" class="modal-close" onclick="closeEditProduct()">إغلاق ✕</button><h2 id="editProductTitle">تعديل بيانات المنتج</h2><label for="editProductName">اسم المنتج</label><input id="editProductName" value="' + escapeHtml(p.name) + '" autocomplete="off"><label for="editProductPrice">السعر الأصلي بالجنيه</label><input id="editProductPrice" type="number" min="1" step="1" value="' + Number(p.price) + '"><label for="editProductSale">سعر العرض (اختياري)</label><input id="editProductSale" type="number" min="1" step="1" value="' + (p.salePrice ? Number(p.salePrice) : "") + '" placeholder="اتركيه فارغاً بدون عرض"><label for="editProductCategory">قسم المنتج</label><select id="editProductCategory">' + categoryOptions + '</select><label for="editProductImage">تغيير صورة المنتج (اختياري)</label><input id="editProductImage" type="file" accept="image/*"><p class="form-help">إذا لم تختاري صورة جديدة ستبقى الصورة الحالية كما هي.</p><img id="editProductPreview" alt="معاينة صورة المنتج" src="' + escapeHtml(p.img || placeholder(p.name,p.cat)) + '" style="display:block;width:min(100%,220px);aspect-ratio:4/5;object-fit:cover;margin:10px auto;border-radius:14px;border:1px solid var(--line)"><button type="button" id="saveEditProductButton" onclick="saveProductEdit(' + i + ')">حفظ التعديلات</button></div>';
+      modal.classList.remove("hidden");
+      modal.onclick = event => { if (event.target === modal) closeEditProduct(); };
+      document.getElementById("editProductImage").addEventListener("change", async function() {
+        const preview = document.getElementById("editProductPreview");
+        if (!this.files || !this.files[0]) return;
+        try { preview.src = await readProductImage(this.files[0]); }
+        catch (error) { alert(error.message); this.value = ""; }
+      });
+    }
+    async function saveProductEdit(i) {
+      if (!adminSession || !products[i]?.id) return alert("سجّل دخول المدير أولاً");
+      const p = products[i];
+      const name = document.getElementById("editProductName").value.trim();
+      const price = Number(document.getElementById("editProductPrice").value);
+      const saleInput = document.getElementById("editProductSale").value.trim();
+      const salePrice = saleInput ? Number(saleInput) : null;
+      const category = document.getElementById("editProductCategory").value;
+      const file = document.getElementById("editProductImage").files[0];
+      if (!name || !Number.isFinite(price) || price <= 0) return alert("أدخلي اسم المنتج وسعراً صحيحاً");
       if (salePrice !== null && (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= price)) return alert("سعر العرض يجب أن يكون أقل من السعر الأصلي");
-      const { data, error } = await db.from("products").update({ name: name.trim(), price, sale_price: salePrice }).eq("id", products[i].id).select("*").single();
-      if (error) return alert("تعذر تعديل المنتج: " + error.message);
-      products[i] = productFromDb(data);
-      render();
-      alert("تم تعديل المنتج وحفظ التغييرات");
+      const button = document.getElementById("saveEditProductButton");
+      button.disabled = true; button.textContent = "جارٍ حفظ التعديلات...";
+      try {
+        let imageUrl = p.img || "";
+        if (file) {
+          const dataUrl = await readProductImage(file);
+          const blob = await (await fetch(dataUrl)).blob();
+          const path = "products/" + Date.now() + "-" + Math.random().toString(36).slice(2) + ".jpg";
+          const { error: uploadError } = await db.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+          if (uploadError) throw uploadError;
+          imageUrl = db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+        }
+        const { data, error } = await db.from("products").update({ name, price, sale_price: salePrice, category, image_url: imageUrl }).eq("id", p.id).select("*").single();
+        if (error) throw error;
+        products[i] = productFromDb(data);
+        closeEditProduct(); render();
+        alert("تم تعديل بيانات المنتج وحفظها بنجاح");
+      } catch (error) {
+        button.disabled = false; button.textContent = "حفظ التعديلات";
+        alert("تعذر تعديل المنتج: " + (error.message || "حدث خطأ"));
+      }
     }
     async function changeStock(i) {
       if (!adminSession || !products[i]?.id) return alert("سجّل دخول المدير أولاً");
