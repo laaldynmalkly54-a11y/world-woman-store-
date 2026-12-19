@@ -287,6 +287,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
             <input id="salePrice" type="number" inputmode="decimal" placeholder="اتركيه فارغاً بدون عرض" min="1">
           </div>
           <div>
+            <label for="costPrice">سعر التكلفة (بالجنيه)</label>
+            <input id="costPrice" type="number" inputmode="decimal" placeholder="سعر الشراء من المورد" min="0" step="0.01" required>
+          </div>
+          <div>
             <label for="quantity">الكمية المتوفرة</label>
             <input id="quantity" type="number" inputmode="numeric" placeholder="مثال: 5" min="0" step="1">
           </div>
@@ -417,7 +421,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     let dbProducts = true;
     let adminSession = null;
-    const productFromDb = p => ({ id:p.id, name:p.name, price:Number(p.price), salePrice:p.sale_price == null ? null : Number(p.sale_price), qty:Number(p.quantity), cat:p.category, img:p.image_url || "", active:p.active });
+    const productFromDb = p => ({ id:p.id, name:p.name, price:Number(p.price), salePrice:p.sale_price == null ? null : Number(p.sale_price), costPrice:p.cost_price == null ? null : Number(p.cost_price), qty:Number(p.quantity), cat:p.category, img:p.image_url || "", active:p.active });
     const effectivePrice = p => Number(p.salePrice || p.price);
     const favoriteKey = p => String(p.id || p.name);
     let favorites = get("wm6_favorites", []);
@@ -434,27 +438,33 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const deliveredTotal = delivered.reduce((sum,o) => sum + (Number(o.total) || 0), 0);
       const pending = orders.filter(o => o.status === "جديد" || o.status === "قيد التجهيز").length;
       const deliveredIds = new Set(delivered.map(o => o.id));
-      let bestProduct = null;
-      let itemError = false;
+      let bestProduct = null, itemError = false, grossProfit = 0, missingCostUnits = 0;
       if (deliveredIds.size) {
-        const {data,error} = await db.from("order_items").select("order_id,product_name,quantity").in("order_id", Array.from(deliveredIds));
+        const {data,error} = await db.from("order_items").select("order_id,product_name,quantity,unit_price,unit_cost,line_total").in("order_id", Array.from(deliveredIds));
         if (error) { console.error("Sales item summary:", error); itemError = true; }
         else {
           const totals = new Map();
           (data || []).forEach(item => {
+            const quantity = Number(item.quantity || 0);
             const name = item.product_name || "منتج غير معروف";
-            totals.set(name, (totals.get(name) || 0) + Number(item.quantity || 0));
+            totals.set(name, (totals.get(name) || 0) + quantity);
+            if (item.unit_cost == null) missingCostUnits += quantity;
+            else grossProfit += (Number(item.unit_price || 0) - Number(item.unit_cost)) * quantity;
           });
           bestProduct = Array.from(totals.entries()).sort((a,b) => b[1]-a[1])[0] || null;
         }
       }
+      const profitText = itemError ? "تعذر تحميل الأرباح" : missingCostUnits ? grossProfit.toLocaleString("ar") + " جنيه (جزئي)" : grossProfit.toLocaleString("ar") + " جنيه";
+      const profitNote = itemError ? "تعذر حساب الربح حالياً." : missingCostUnits ? "الربح المعروض جزئي؛ توجد تكلفة غير مسجلة لـ " + missingCostUnits.toLocaleString("ar") + " قطعة من الطلبات المسلّمة. أدخلي تكلفة المنتجات لتُحفظ مع الطلبات الجديدة." : "الربح الإجمالي محسوب من أسعار البيع والتكلفة المسجلة للطلبات المسلّمة، قبل المصاريف الأخرى.";
       box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center">' +
         '<div class="panel" style="margin:0;padding:12px"><b>إجمالي المبيعات المسلّمة</b><div style="font-size:20px;color:#9d3e6a;font-weight:800">' + deliveredTotal.toLocaleString("ar") + ' جنيه</div></div>' +
+        '<div class="panel" style="margin:0;padding:12px"><b>الربح الإجمالي</b><div style="font-size:20px;color:#16834b;font-weight:800">' + profitText + '</div></div>' +
         '<div class="panel" style="margin:0;padding:12px"><b>عدد الطلبات</b><div style="font-size:20px;color:#9d3e6a;font-weight:800">' + orders.length.toLocaleString("ar") + '</div></div>' +
         '<div class="panel" style="margin:0;padding:12px"><b>طلبات تم تسليمها</b><div style="font-size:20px;color:#16834b;font-weight:800">' + delivered.length.toLocaleString("ar") + '</div></div>' +
         '<div class="panel" style="margin:0;padding:12px"><b>طلبات قيد المتابعة</b><div style="font-size:20px;color:#9d3e6a;font-weight:800">' + pending.toLocaleString("ar") + '</div></div></div>' +
         '<p style="margin:12px 2px 0;text-align:center">الأكثر مبيعاً بين الطلبات المسلّمة: <b>' + (itemError ? "تعذر تحميل تفاصيل المنتجات" : bestProduct ? escapeHtml(bestProduct[0]) + " (" + bestProduct[1].toLocaleString("ar") + " قطعة)" : "لا توجد مبيعات مسلّمة بعد") + '</b></p>' +
-        '<p style="font-size:12px;color:#786873;text-align:center;margin:8px 0 0">الأرقام تراكمية لكل الطلبات المسجلة. المبيعات محسوبة للطلبات المسلّمة فقط، وليست الأرباح.</p>';
+        '<p style="font-size:12px;color:#786873;text-align:center;margin:8px 0 0">' + escapeHtml(profitNote) + '</p>' +
+        '<p style="font-size:12px;color:#786873;text-align:center;margin:4px 0 0">الأرباح لا تشمل التوصيل أو الإعلانات أو أي مصاريف تشغيلية.</p>';
     }
     async function loadAdminOrders() {
       if (!adminSession) return;
@@ -882,10 +892,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const price = Number(document.getElementById("price").value);
       const saleInput = document.getElementById("salePrice").value.trim();
       const salePrice = saleInput ? Number(saleInput) : null;
+      const costPrice = Number(document.getElementById("costPrice").value);
       const qty = Number(document.getElementById("quantity").value);
       const cat = document.getElementById("cat").value;
       const file = document.getElementById("photoFile").files[0];
-      if (!name || price <= 0 || (salePrice !== null && (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= price)) || !Number.isInteger(qty) || qty < 0) return alert("أدخل بيانات صحيحة، ويجب أن يكون سعر العرض أقل من السعر الأصلي");
+      if (!name || price <= 0 || !Number.isFinite(costPrice) || costPrice < 0 || (salePrice !== null && (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= price)) || !Number.isInteger(qty) || qty < 0) return alert("أدخل بيانات صحيحة، وتأكد من سعر التكلفة والكمية وأن سعر العرض أقل من السعر الأصلي");
       let imageUrl = "";
       try {
         if (file) {
@@ -898,7 +909,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
           imageUrl = publicData.publicUrl;
         }
         const { data, error } = await db.from("products").insert({
-          name, price, sale_price: salePrice, quantity: qty, category: cat, image_url: imageUrl, active: true
+          name, price, sale_price: salePrice, cost_price: costPrice, quantity: qty, category: cat, image_url: imageUrl, active: true
         }).select("*").single();
         if (error) throw error;
         products.unshift(productFromDb(data));
@@ -909,6 +920,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       document.getElementById("pname").value = "";
       document.getElementById("price").value = "";
       document.getElementById("salePrice").value = "";
+      document.getElementById("costPrice").value = "";
       document.getElementById("quantity").value = "";
       document.getElementById("photoFile").value = "";
       document.getElementById("photoPreview").src = "";
@@ -922,7 +934,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const p = products[i];
       const modal = document.getElementById("editProductModal");
       const categoryOptions = productCategories.map(cat => '<option value="' + escapeHtml(cat) + '"' + (p.cat === cat ? " selected" : "") + '>' + escapeHtml(cat) + '</option>').join("");
-      modal.innerHTML = '<div class="product-modal" role="dialog" aria-modal="true" aria-labelledby="editProductTitle"><button type="button" class="modal-close" onclick="closeEditProduct()">إغلاق ✕</button><h2 id="editProductTitle">تعديل بيانات المنتج</h2><label for="editProductName">اسم المنتج</label><input id="editProductName" value="' + escapeHtml(p.name) + '" autocomplete="off"><label for="editProductPrice">السعر الأصلي بالجنيه</label><input id="editProductPrice" type="number" min="1" step="1" value="' + Number(p.price) + '"><label for="editProductSale">سعر العرض (اختياري)</label><input id="editProductSale" type="number" min="1" step="1" value="' + (p.salePrice ? Number(p.salePrice) : "") + '" placeholder="اتركيه فارغاً بدون عرض"><label for="editProductCategory">قسم المنتج</label><select id="editProductCategory">' + categoryOptions + '</select><label for="editProductImage">تغيير صورة المنتج (اختياري)</label><input id="editProductImage" type="file" accept="image/*"><p class="form-help">إذا لم تختاري صورة جديدة ستبقى الصورة الحالية كما هي.</p><img id="editProductPreview" alt="معاينة صورة المنتج" src="' + escapeHtml(p.img || placeholder(p.name,p.cat)) + '" style="display:block;width:min(100%,220px);aspect-ratio:4/5;object-fit:cover;margin:10px auto;border-radius:14px;border:1px solid var(--line)"><button type="button" id="saveEditProductButton" onclick="saveProductEdit(' + i + ')">حفظ التعديلات</button></div>';
+      modal.innerHTML = '<div class="product-modal" role="dialog" aria-modal="true" aria-labelledby="editProductTitle"><button type="button" class="modal-close" onclick="closeEditProduct()">إغلاق ✕</button><h2 id="editProductTitle">تعديل بيانات المنتج</h2><label for="editProductName">اسم المنتج</label><input id="editProductName" value="' + escapeHtml(p.name) + '" autocomplete="off"><label for="editProductPrice">السعر الأصلي بالجنيه</label><input id="editProductPrice" type="number" min="1" step="1" value="' + Number(p.price) + '"><label for="editProductSale">سعر العرض (اختياري)</label><input id="editProductSale" type="number" min="1" step="1" value="' + (p.salePrice ? Number(p.salePrice) : "") + '" placeholder="اتركيه فارغاً بدون عرض"><label for="editProductCost">سعر التكلفة بالجنيه</label><input id="editProductCost" type="number" min="0" step="0.01" value="' + (p.costPrice == null ? "" : Number(p.costPrice)) + '" placeholder="سعر الشراء من المورد"><label for="editProductCategory">قسم المنتج</label><select id="editProductCategory">' + categoryOptions + '</select><label for="editProductImage">تغيير صورة المنتج (اختياري)</label><input id="editProductImage" type="file" accept="image/*"><p class="form-help">إذا لم تختاري صورة جديدة ستبقى الصورة الحالية كما هي.</p><img id="editProductPreview" alt="معاينة صورة المنتج" src="' + escapeHtml(p.img || placeholder(p.name,p.cat)) + '" style="display:block;width:min(100%,220px);aspect-ratio:4/5;object-fit:cover;margin:10px auto;border-radius:14px;border:1px solid var(--line)"><button type="button" id="saveEditProductButton" onclick="saveProductEdit(' + i + ')">حفظ التعديلات</button></div>';
       modal.classList.remove("hidden");
       modal.onclick = event => { if (event.target === modal) closeEditProduct(); };
       document.getElementById("editProductImage").addEventListener("change", async function() {
@@ -940,8 +952,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const saleInput = document.getElementById("editProductSale").value.trim();
       const salePrice = saleInput ? Number(saleInput) : null;
       const category = document.getElementById("editProductCategory").value;
+      const costPrice = Number(document.getElementById("editProductCost").value);
       const file = document.getElementById("editProductImage").files[0];
       if (!name || !Number.isFinite(price) || price <= 0) return alert("أدخلي اسم المنتج وسعراً صحيحاً");
+      if (!Number.isFinite(costPrice) || costPrice < 0) return alert("أدخلي سعر تكلفة صحيحاً، ويمكن أن يكون صفراً");
       if (salePrice !== null && (!Number.isFinite(salePrice) || salePrice <= 0 || salePrice >= price)) return alert("سعر العرض يجب أن يكون أقل من السعر الأصلي");
       const button = document.getElementById("saveEditProductButton");
       button.disabled = true; button.textContent = "جارٍ حفظ التعديلات...";
@@ -955,7 +969,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
           if (uploadError) throw uploadError;
           imageUrl = db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
         }
-        const { data, error } = await db.from("products").update({ name, price, sale_price: salePrice, category, image_url: imageUrl }).eq("id", p.id).select("*").single();
+        const { data, error } = await db.from("products").update({ name, price, sale_price: salePrice, cost_price: costPrice, category, image_url: imageUrl }).eq("id", p.id).select("*").single();
         if (error) throw error;
         products[i] = productFromDb(data);
         closeEditProduct(); render();
