@@ -236,6 +236,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         <p style="font-size:13px;color:#777">ابحثي عن العميل برقم الهاتف المسجل في طلب سابق، وتأكدي من هويته قبل مشاركة رصيده أو تنفيذ أي استبدال.</p>
       </div>
       <div class="panel">
+        <h3>🔗 ربط حساب مكافآت العميلة</h3>
+        <p style="font-size:13px;color:#777">بعد أن تنشئ العميلة حسابها بالبريد وتتحقق منه في صفحة المكافآت، اربطي البريد برقم هاتفها المسجل في طلب سابق.</p>
+        <input id="loyaltyLinkEmail" type="email" placeholder="البريد الإلكتروني الموثّق للعميلة">
+        <input id="loyaltyLinkPhone" inputmode="tel" placeholder="رقم الهاتف كما هو مسجل في الطلب">
+        <button type="button" onclick="adminLinkLoyaltyEmail()">ربط البريد برقم الهاتف</button>
+        <div id="loyaltyLinkResult" role="status" aria-live="polite"></div>
+      </div>
+      <div class="panel">
         <h2>⭐ متابعة نقاط العملاء</h2>
         <input id="loyaltyPhoneSearch" inputmode="tel" placeholder="أدخل رقم هاتف العميل كما هو مسجل في الطلب">
         <button onclick="searchLoyaltyCustomer()">عرض رصيد النقاط</button>
