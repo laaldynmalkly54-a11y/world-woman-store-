@@ -445,22 +445,29 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const deliveredTotal = delivered.reduce((sum,o) => sum + (Number(o.total) || 0), 0);
       const pending = orders.filter(o => o.status === "جديد" || o.status === "قيد التجهيز").length;
       const deliveredIds = new Set(delivered.map(o => o.id));
-      let bestProduct = null, itemError = false, grossProfit = 0, missingCostUnits = 0;
+      let bestProduct = null, itemError = false, grossProfit = 0, missingCostUnits = 0, productTotals = new Map();
       if (deliveredIds.size) {
         const {data,error} = await db.from("order_items").select("order_id,product_name,quantity,unit_price,unit_cost,line_total").in("order_id", Array.from(deliveredIds));
         if (error) { console.error("Sales item summary:", error); itemError = true; }
         else {
-          const totals = new Map();
+          productTotals = new Map();
           (data || []).forEach(item => {
             const quantity = Number(item.quantity || 0);
             const name = item.product_name || "منتج غير معروف";
-            totals.set(name, (totals.get(name) || 0) + quantity);
-            if (item.unit_cost == null) missingCostUnits += quantity;
-            else grossProfit += (Number(item.unit_price || 0) - Number(item.unit_cost)) * quantity;
+            const current = productTotals.get(name) || {quantity:0,revenue:0,profit:0,missingCost:0};
+            const unitPrice = Number(item.unit_price || 0);
+            current.quantity += quantity;
+            current.revenue += unitPrice * quantity;
+            if (item.unit_cost == null) { missingCostUnits += quantity; current.missingCost += quantity; }
+            else { const lineProfit = (unitPrice - Number(item.unit_cost)) * quantity; grossProfit += lineProfit; current.profit += lineProfit; }
+            productTotals.set(name,current);
           });
-          bestProduct = Array.from(totals.entries()).sort((a,b) => b[1]-a[1])[0] || null;
+          bestProduct = Array.from(productTotals.entries()).sort((a,b) => b[1].quantity-a[1].quantity)[0] || null;
         }
       }
+      const productProfitRows = Array.from(productTotals.entries()).sort((a,b) => b[1].quantity-a[1].quantity).slice(0,5).map(([name,m]) =>
+        '<div class="panel" style="margin:8px 0;padding:10px;text-align:right"><b>' + escapeHtml(name) + '</b><br>المباع: ' + m.quantity.toLocaleString("ar") + ' قطعة · المبيعات: ' + m.revenue.toLocaleString("ar") + ' جنيه<br>الربح: ' + (m.missingCost ? m.profit.toLocaleString("ar") + ' جنيه (جزئي)' : m.profit.toLocaleString("ar") + ' جنيه') + (m.missingCost ? ' · تكلفة ناقصة لـ ' + m.missingCost.toLocaleString("ar") + ' قطعة' : '') + '</div>'
+      ).join("");
       const profitText = itemError ? "تعذر تحميل الأرباح" : missingCostUnits ? grossProfit.toLocaleString("ar") + " جنيه (جزئي)" : grossProfit.toLocaleString("ar") + " جنيه";
       const profitNote = itemError ? "تعذر حساب الربح حالياً." : missingCostUnits ? "الربح المعروض جزئي؛ توجد تكلفة غير مسجلة لـ " + missingCostUnits.toLocaleString("ar") + " قطعة من الطلبات المسلّمة. أدخلي تكلفة المنتجات لتُحفظ مع الطلبات الجديدة." : "الربح الإجمالي محسوب من أسعار البيع والتكلفة المسجلة للطلبات المسلّمة، قبل المصاريف الأخرى.";
       box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center">' +
@@ -471,7 +478,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         '<div class="panel" style="margin:0;padding:12px"><b>طلبات قيد المتابعة</b><div style="font-size:20px;color:#9d3e6a;font-weight:800">' + pending.toLocaleString("ar") + '</div></div></div>' +
         '<p style="margin:12px 2px 0;text-align:center">الأكثر مبيعاً بين الطلبات المسلّمة: <b>' + (itemError ? "تعذر تحميل تفاصيل المنتجات" : bestProduct ? escapeHtml(bestProduct[0]) + " (" + bestProduct[1].toLocaleString("ar") + " قطعة)" : "لا توجد مبيعات مسلّمة بعد") + '</b></p>' +
         '<p style="font-size:12px;color:#786873;text-align:center;margin:8px 0 0">' + escapeHtml(profitNote) + '</p>' +
-        '<p style="font-size:12px;color:#786873;text-align:center;margin:4px 0 0">الأرباح لا تشمل التوصيل أو الإعلانات أو أي مصاريف تشغيلية.</p>';
+        '<p style="font-size:12px;color:#786873;text-align:center;margin:4px 0 0">الأرباح لا تشمل التوصيل أو الإعلانات أو أي مصاريف تشغيلية.</p>' +
+        '<h3 style="margin:16px 0 8px;text-align:right">أداء المنتجات الأكثر مبيعاً</h3>' + (productProfitRows || '<p style="text-align:center;color:#786873">لا توجد تفاصيل مبيعات كافية بعد.</p>');
     }
     async function loadAdminOrders() {
       if (!adminSession) return;
