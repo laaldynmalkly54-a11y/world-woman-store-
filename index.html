@@ -176,8 +176,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   <section id="admin" class="hidden">
     <h2>لوحة المدير</h2>
     <div id="loginPanel" class="panel" style="text-align:center">
-      <input id="adminEmail" type="email" value="laaldynmalkly54@gmail.com" placeholder="البريد الإلكتروني للمدير"><input id="password" type="password" placeholder="كلمة مرور حساب المدير">
+      <input id="adminEmail" type="email" value="laaldynmalkly54@gmail.com" placeholder="البريد الإلكتروني للمدير"><input id="password" type="password" autocomplete="current-password" placeholder="كلمة مرور حساب المدير">
       <button onclick="login()">دخول</button>
+      <button type="button" onclick="sendAdminPasswordReset()" style="background:#777">نسيت كلمة المرور؟</button>
+      <p id="adminResetMessage" role="status" aria-live="polite"></p>
+    </div>
+    <div id="passwordRecoveryPanel" class="panel hidden" style="text-align:center">
+      <h3>تعيين كلمة مرور جديدة</h3>
+      <input id="newAdminPassword" type="password" autocomplete="new-password" minlength="12" placeholder="كلمة المرور الجديدة (12 حرفاً على الأقل)">
+      <input id="confirmAdminPassword" type="password" autocomplete="new-password" minlength="12" placeholder="تأكيد كلمة المرور الجديدة">
+      <button type="button" onclick="completeAdminPasswordRecovery()">حفظ كلمة المرور</button>
+      <p id="passwordRecoveryMessage" role="status" aria-live="polite"></p>
     </div>
     <div id="mfaPanel" class="panel hidden" style="text-align:center">
       <h3>التحقق بخطوتين للمدير</h3>
@@ -552,6 +561,77 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     }
     let pendingMfaFactorId = null;
     let pendingMfaMode = null;
+    async function sendAdminPasswordReset() {
+      const email = document.getElementById("adminEmail").value.trim().toLowerCase();
+      const message = document.getElementById("adminResetMessage");
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        message.textContent = "أدخل البريد الإلكتروني الصحيح أولاً.";
+        return;
+      }
+      message.textContent = "جارٍ إرسال رابط الاستعادة...";
+      const redirectTo = location.origin + location.pathname;
+      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+      message.textContent = error
+        ? "تعذر إرسال رابط الاستعادة. حاول لاحقاً أو تواصل مع الدعم."
+        : "إذا كان البريد مسجلاً، فسيصلك رابط آمن لاستعادة كلمة المرور.";
+    }
+    async function completeAdminPasswordRecovery() {
+      const password = document.getElementById("newAdminPassword").value;
+      const confirmPassword = document.getElementById("confirmAdminPassword").value;
+      const message = document.getElementById("passwordRecoveryMessage");
+      if (password.length < 12) {
+        message.textContent = "اجعل كلمة المرور 12 حرفاً على الأقل.";
+        return;
+      }
+      if (password !== confirmPassword) {
+        message.textContent = "كلمتا المرور غير متطابقتين.";
+        return;
+      }
+      message.textContent = "جارٍ تحديث كلمة المرور...";
+      const { error } = await db.auth.updateUser({ password });
+      if (error) {
+        message.textContent = "تعذر تحديث كلمة المرور. قد يكون رابط الاستعادة منتهياً؛ اطلب رابطاً جديداً.";
+        return;
+      }
+      document.getElementById("newAdminPassword").value = "";
+      document.getElementById("confirmAdminPassword").value = "";
+      await db.auth.signOut();
+      document.getElementById("passwordRecoveryPanel").classList.add("hidden");
+      document.getElementById("loginPanel").classList.remove("hidden");
+      document.getElementById("adminResetMessage").textContent = "تم تحديث كلمة المرور. سجّل الدخول مجدداً ثم أكمل التحقق بخطوتين.";
+      document.getElementById("passwordRecoveryMessage").textContent = "";
+    }
+    function lockAdminPanel(message) {
+      adminSession = null;
+      pendingMfaFactorId = null;
+      pendingMfaMode = null;
+      document.getElementById("controls").classList.add("hidden");
+      document.getElementById("mfaPanel").classList.add("hidden");
+      document.getElementById("passwordRecoveryPanel").classList.add("hidden");
+      document.getElementById("loginPanel").classList.remove("hidden");
+      document.getElementById("password").value = "";
+      document.getElementById("mfaCode").value = "";
+      document.getElementById("mfaSecret").textContent = "";
+      if (message) document.getElementById("mfaError").textContent = message;
+    }
+    async function verifyAdminSessionState() {
+      if (!adminSession) return false;
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      if (sessionError || !sessionData.session) {
+        lockAdminPanel("انتهت الجلسة. سجّل الدخول مجدداً.");
+        return false;
+      }
+      const [{ data: aal, error: aalError }, { data: isAdmin, error: adminError }] = await Promise.all([
+        db.auth.mfa.getAuthenticatorAssuranceLevel(),
+        db.rpc("is_store_admin")
+      ]);
+      if (aalError || adminError || aal?.currentLevel !== "aal2" || isAdmin !== true) {
+        lockAdminPanel("انتهت صلاحية تحقق المدير. أعد تسجيل الدخول وأكمل التحقق بخطوتين.");
+        return false;
+      }
+      adminSession = sessionData.session;
+      return true;
+    }
     async function login() {
       const email = document.getElementById("adminEmail").value.trim();
       const password = document.getElementById("password").value;
@@ -668,6 +748,26 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         alert("تم تسجيل خروج المدير بنجاح");
       }
     }
+    db.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        lockAdminPanel();
+      } else if (event === "PASSWORD_RECOVERY") {
+        adminSession = session || null;
+        document.getElementById("controls").classList.add("hidden");
+        document.getElementById("loginPanel").classList.add("hidden");
+        document.getElementById("mfaPanel").classList.add("hidden");
+        document.getElementById("passwordRecoveryPanel").classList.remove("hidden");
+        page("admin");
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && adminSession) {
+        Promise.resolve().then(() => verifyAdminSessionState());
+      }
+    });
+    window.addEventListener("pageshow", () => {
+      if (adminSession) Promise.resolve().then(() => verifyAdminSessionState());
+    });
     function readProductImage(file) {
       return new Promise((resolve, reject) => {
         if (!file) return resolve("");
