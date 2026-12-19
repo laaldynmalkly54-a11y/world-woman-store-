@@ -80,6 +80,69 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(max-width:520px){nav{padding-inline:8px}nav button{padding:10px 12px;font-size:12px}.panel{margin-inline:9px}.contact-strip{margin-inline:9px}}
 @supports(padding:max(0px)){.whatsapp-float{bottom:max(14px,env(safe-area-inset-bottom))}}
 
+
+    /* World Woman premium rose-and-champagne refresh */
+    :root{
+      --plum:#59263f;--rose:#c45b83;--pink:#f8e5ed;--cream:#fffaf5;
+      --gold:#c6a15b;--ink:#30232b;--muted:#786873;--line:#efdee5;
+      --shadow:0 12px 30px rgba(89,38,63,.10)
+    }
+    body{background:linear-gradient(180deg,#fff7fa 0%,#fffaf5 52%,#fff 100%)}
+    header{
+      background:
+        radial-gradient(circle at 12% 18%,rgba(224,194,129,.22),transparent 24%),
+        radial-gradient(circle at 88% 80%,rgba(255,255,255,.13),transparent 25%),
+        linear-gradient(125deg,#512238 0%,#873b5e 55%,#c06b8c 100%);
+      border-bottom:3px solid var(--gold);
+      box-shadow:0 10px 28px rgba(89,38,63,.18)
+    }
+    header h1{letter-spacing:.5px}
+    nav{background:rgba(255,250,247,.97);border-bottom-color:#ead6df}
+    nav button{
+      background:linear-gradient(135deg,#a94d72,#59263f);
+      box-shadow:0 3px 9px rgba(89,38,63,.12)
+    }
+    button{
+      background:linear-gradient(130deg,#c16a89 0%,#8d3e61 58%,#59263f 100%);
+      box-shadow:0 5px 13px rgba(89,38,63,.15)
+    }
+    h2,#shop>h2,.shelf-title{color:var(--plum)}
+    #shop>h2:after,.shelf-title:after{
+      background:linear-gradient(90deg,#c6a15b,#e5c98f,#c45b83)
+    }
+    .hero-promo{
+      border:1px solid rgba(198,161,91,.55);
+      background:
+        radial-gradient(circle at 85% 20%,rgba(255,255,255,.2),transparent 25%),
+        linear-gradient(120deg,#59263f 0%,#a94d72 68%,#d28aa4 100%);
+      box-shadow:0 14px 32px rgba(89,38,63,.17)
+    }
+    .hero-promo button{border:1px solid #e2c88f;color:#59263f}
+    .product,.panel,.feature-panel,.contact-strip{
+      border-color:#ecdbe2;
+      box-shadow:0 9px 24px rgba(89,38,63,.075)
+    }
+    .product{border-radius:19px}
+    .product img{background:#fff4f7}
+    .product h3{color:#59263f}
+    .categories button{
+      border-color:#e5cbd6;color:#71334f;background:#fffdfd
+    }
+    .categories button:hover{background:#faedf2;border-color:#c6a15b}
+    .product .price-sale{color:#a83e68}
+    .offer-tag{background:#a83e68;border:1px solid rgba(255,255,255,.45)}
+    .contact-strip{background:linear-gradient(145deg,#fff,#fff8f4)}
+    input,textarea,select{border-color:#ead9df}
+    input:focus,textarea:focus,select:focus{
+      border-color:#c45b83;box-shadow:0 0 0 3px rgba(196,91,131,.12)
+    }
+    button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+      outline-color:rgba(198,161,91,.75)
+    }
+    @media(hover:hover){
+      .product:hover{box-shadow:0 16px 34px rgba(89,38,63,.14)}
+    }
+
 </style>
 </head>
 <body>
