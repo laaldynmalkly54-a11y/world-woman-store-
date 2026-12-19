@@ -51,7 +51,7 @@
     .product-form #photoPreview{display:block;width:min(100%,220px);aspect-ratio:4/5;object-fit:cover;margin:10px auto;border-radius:14px;border:1px solid var(--line)}
     .product-form button{width:100%;margin-top:12px}
     @media(max-width:520px){.product-form .form-grid{grid-template-columns:1fr;gap:2px}}
-    .hidden{display:none!important}.stock{color:#16834b;font-weight:bold}.out{color:#c0394d;font-weight:bold}
+    .hidden{display:none!important}.stock{color:#16834b;font-weight:bold}.out{color:#c0394d;font-weight:bold}.low-stock-alert{background:#fff4e5;border:1px solid #f0c987;border-radius:13px;padding:12px;margin:10px 0;color:#80520b;line-height:1.8}.low-stock-tag{display:inline-block;background:#fff0d6;color:#8a5100;border-radius:8px;padding:4px 8px;font-weight:700;font-size:13px}.out-stock-tag{display:inline-block;background:#fde8eb;color:#a3263b;border-radius:8px;padding:4px 8px;font-weight:700;font-size:13px}
     #admin{max-width:760px;margin:0 auto;padding:8px 10px 30px}
     #manage p,#orders p{padding:12px;border:1px solid var(--line);border-radius:13px;background:#fff;line-height:1.9;margin:9px 0}
     #cartPage{max-width:760px;margin:0 auto;padding:10px}
@@ -556,17 +556,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       const managedProducts = products.map((p, i) => ({p, i})).filter(({p}) =>
         normalizeSearchText([p.name, p.cat].join(" ")).includes(adminQuery)
       );
-      document.getElementById("manage").innerHTML = managedProducts.map(({p, i}) => `
+      const lowStockProducts = products.filter(p => Number(p.qty) <= 3);
+      const outOfStockCount = products.filter(p => Number(p.qty) <= 0).length;
+      const lowStockCount = lowStockProducts.filter(p => Number(p.qty) > 0).length;
+      const stockAlert = lowStockProducts.length
+        ? `<div class="low-stock-alert" role="status"><b>تنبيه المخزون</b><br>تحتاج ${lowStockProducts.length.toLocaleString("ar")} منتجات إلى متابعة: ${outOfStockCount.toLocaleString("ar")} نفد مخزونها، و${lowStockCount.toLocaleString("ar")} منتجات بقي منها 3 قطع أو أقل.</div>`
+        : `<div class="panel" style="padding:12px;color:#16834b">المخزون جيد حالياً؛ لا توجد منتجات وصلت إلى 3 قطع أو أقل.</div>`;
+      document.getElementById("manage").innerHTML = stockAlert + (managedProducts.map(({p, i}) => `
         <div class="panel admin-product-row" style="margin:10px 0;padding:12px;text-align:right">
           <b>${escapeHtml(p.name)}</b>
-          <p style="margin:6px 0;color:#806f79">${escapeHtml(p.cat)} · ${p.qty > 0 ? "متوفر: " + p.qty : "نفد المخزون"}</p>
+          <p style="margin:6px 0;color:#806f79">${escapeHtml(p.cat)} · ${p.qty > 0 ? "متوفر: " + p.qty : "نفد المخزون"} ${p.qty <= 0 ? '<span class="out-stock-tag">نفد المخزون</span>' : p.qty <= 3 ? '<span class="low-stock-tag">مخزون منخفض</span>' : ''}</p>
           <p style="margin:6px 0">السعر: ${Number(p.price).toLocaleString("ar")} جنيه ${p.salePrice ? "| العرض: " + Number(p.salePrice).toLocaleString("ar") + " جنيه" : ""}</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button onclick="edit(${i})">تعديل البيانات</button>
             <button onclick="changeStock(${i})">تحديث الكمية</button>
             <button type="button" onclick="removeProduct(${i})" style="background:#8b4356">حذف المنتج</button>
           </div>
-        </div>`).join("") || '<p style="text-align:center;color:#806f79">لا توجد منتجات مطابقة للبحث.</p>';
+        </div>`).join("") || '<p style="text-align:center;color:#806f79">لا توجد منتجات مطابقة للبحث.</p>');
 
       const orderQuery = normalizeSearchText(document.getElementById("adminOrderSearch")?.value || "");
       const orderStatus = document.getElementById("adminOrderStatus")?.value || "الكل";
