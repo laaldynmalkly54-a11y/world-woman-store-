@@ -320,6 +320,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       <input id="adminProductSearch" type="search" aria-label="البحث في منتجات لوحة المدير" placeholder="ابحثي باسم المنتج أو القسم…" oninput="render()">
       <div id="manage"></div>
       <h2>طلبات الزبائن</h2>
+      <input id="adminOrderSearch" type="search" aria-label="البحث في الطلبات" placeholder="ابحثي برقم الطلب أو هاتف العميل…" oninput="render()">
+      <select id="adminOrderStatus" aria-label="تصفية الطلبات حسب الحالة" onchange="render()">
+        <option value="الكل">كل حالات الطلبات</option>
+        <option value="جديد">جديد</option>
+        <option value="قيد التجهيز">قيد التجهيز</option>
+        <option value="تم التسليم">تم التسليم</option>
+      </select>
       <div id="orders"></div>
       <div class="panel" style="margin-bottom:14px">
         <h3>⭐ إدارة نقاط العملاء بدون تسجيل بريد</h3>
@@ -508,7 +515,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
           </div>
         </div>`).join("") || '<p style="text-align:center;color:#806f79">لا توجد منتجات مطابقة للبحث.</p>';
 
-      document.getElementById("orders").innerHTML = orders.map(o => `
+      const orderQuery = normalizeSearchText(document.getElementById("adminOrderSearch")?.value || "");
+      const orderStatus = document.getElementById("adminOrderStatus")?.value || "الكل";
+      const visibleOrders = orders.filter(o => {
+        const matchesQuery = normalizeSearchText([o.order_number, o.phone].join(" ")).includes(orderQuery);
+        const matchesStatus = orderStatus === "الكل" || o.status === orderStatus;
+        return matchesQuery && matchesStatus;
+      });
+      document.getElementById("orders").innerHTML = visibleOrders.map(o => `
         <p><b>رقم الطلب: ${escapeHtml(o.order_number || "غير متوفر")}</b><br>
         <b>العميل: ${escapeHtml(o.name)}</b><br>
         الهاتف: ${escapeHtml(o.phone)}<br>
@@ -517,7 +531,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         المبلغ: ${o.total} جنيه<br>
         الحالة: ${escapeHtml(o.status)}<br>
         ${o.created_at ? "التاريخ: " + new Date(o.created_at).toLocaleString("ar") + "<br>" : ""}
-        ${o.status === "تم التسليم" ? "تم التسليم" : `<button onclick="delivered('${o.id}')">تم التسليم</button>`}</p>`).join("") || "لا توجد طلبات";
+        ${o.status === "تم التسليم" ? "تم التسليم" : `<button onclick="delivered('${o.id}')">تم التسليم</button>`}</p>`).join("") || '<p style="text-align:center;color:#806f79">لا توجد طلبات مطابقة للبحث أو الحالة المختارة.</p>';
     }
     function toggleFavorite(i){const p=products[i];if(!p)return;const key=favoriteKey(p);favorites=favorites.includes(key)?favorites.filter(x=>x!==key):favorites.concat([key]);localStorage.setItem("wm6_favorites",JSON.stringify(favorites));render();if(!document.getElementById("favoritesPage").classList.contains("hidden"))renderFavorites();}
     function renderFavorites(){const box=document.getElementById("favoritesList");if(!box)return;const list=products.filter(p=>favorites.includes(favoriteKey(p))&&p.active!==false);box.innerHTML=list.map(p=>{const i=products.indexOf(p);return '<div class="product"><img src="'+escapeHtml(p.img||placeholder(p.name,p.cat))+'" alt="'+escapeHtml(p.name)+'" onclick="showProductDetails('+i+')"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.cat)+'</p><p>'+effectivePrice(p).toLocaleString("ar")+' جنيه</p><button onclick="add('+i+')" '+(p.qty<=0?"disabled":"")+ '>أضيفي للسلة</button><button class="favorite-btn" onclick="toggleFavorite('+i+')">إزالة من المفضلة</button></div>';}).join("")||'<p style="grid-column:1/-1;text-align:center">لم تحفظي منتجات بعد. اضغطي ♡ على أي منتج لإضافته هنا.</p>';}
