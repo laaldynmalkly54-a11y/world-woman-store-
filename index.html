@@ -647,7 +647,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         المبلغ: ${o.total} جنيه<br>
         الحالة: ${escapeHtml(o.status)}<br>
         ${o.created_at ? "التاريخ: " + new Date(o.created_at).toLocaleString("ar") + "<br>" : ""}
-        ${o.status === "بانتظار التأكيد" ? '<span class="low-stock-tag" style="background:#fff0d6;color:#80520b">بانتظار التأكيد</span><br><button onclick="confirmStoreOrder(\\''+o.id+'\\')">تأكيد الطلب</button><br><button style="background:#777" onclick="cancelUnconfirmedOrder(\\''+o.id+'\\')">رفض الطلب وإرجاع المخزون</button>' : o.status === "تم التسليم" ? '<span class="low-stock-tag" style="background:#e2f4e9;color:#167443">تم التسليم</span>' : o.status === "ملغي" ? '<span class="low-stock-tag" style="background:#eee;color:#666">ملغي</span>' : (o.status === "جديد" ? '<button onclick="markPreparing(\\''+o.id+'\\')">بدء التجهيز</button> ' : '<span class="low-stock-tag">قيد التجهيز</span> ') + '<button onclick="delivered(\\''+o.id+'\\')">تم التسليم</button>'}</p>` || '<p style="text-align:center;color:#806f79">لا توجد طلبات مطابقة للبحث أو الحالة المختارة.</p>';
+        ${o.status === "بانتظار التأكيد"
+          ? `<span class="low-stock-tag" style="background:#fff0d6;color:#80520b">بانتظار التأكيد</span><br><button onclick='confirmStoreOrder("${o.id}")'>تأكيد الطلب</button><br><button style="background:#777" onclick='cancelUnconfirmedOrder("${o.id}")'>رفض الطلب وإرجاع المخزون</button>`
+          : o.status === "تم التسليم"
+            ? '<span class="low-stock-tag" style="background:#e2f4e9;color:#167443">تم التسليم</span>'
+            : o.status === "ملغي"
+              ? '<span class="low-stock-tag" style="background:#eee;color:#666">ملغي</span>'
+              : (o.status === "جديد"
+                  ? `<button onclick='markPreparing("${o.id}")'>بدء التجهيز</button> `
+                  : '<span class="low-stock-tag">قيد التجهيز</span> ') + `<button onclick='delivered("${o.id}")'>تم التسليم</button>`
+        }</p>`
     }
     function toggleFavorite(i){const p=products[i];if(!p)return;const key=favoriteKey(p);favorites=favorites.includes(key)?favorites.filter(x=>x!==key):favorites.concat([key]);localStorage.setItem("wm6_favorites",JSON.stringify(favorites));render();if(!document.getElementById("favoritesPage").classList.contains("hidden"))renderFavorites();}
     function renderFavorites(){const box=document.getElementById("favoritesList");if(!box)return;const list=products.filter(p=>favorites.includes(favoriteKey(p))&&p.active!==false);box.innerHTML=list.map(p=>{const i=products.indexOf(p);return '<div class="product"><img src="'+escapeHtml(p.img||placeholder(p.name,p.cat))+'" alt="'+escapeHtml(p.name)+'" onclick="showProductDetails('+i+')"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.cat)+'</p><p>'+effectivePrice(p).toLocaleString("ar")+' جنيه</p><button onclick="add('+i+')" '+(p.qty<=0?"disabled":"")+ '>أضيفي للسلة</button><button class="favorite-btn" onclick="toggleFavorite('+i+')">إزالة من المفضلة</button></div>';}).join("")||'<p style="grid-column:1/-1;text-align:center">لم تحفظي منتجات بعد. اضغطي ♡ على أي منتج لإضافته هنا.</p>';}
@@ -1441,6 +1450,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       alert("تم تسجيل التسليم. النقاط المضافة: " + data);
     }
     render();
+    loadProducts().catch(error => console.error("تعذر تحميل المنتجات من قاعدة البيانات:", error));
   </script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") {
