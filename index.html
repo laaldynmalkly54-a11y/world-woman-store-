@@ -598,7 +598,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         المبلغ: ${o.total} جنيه<br>
         الحالة: ${escapeHtml(o.status)}<br>
         ${o.created_at ? "التاريخ: " + new Date(o.created_at).toLocaleString("ar") + "<br>" : ""}
-        ${o.status === "تم التسليم" ? "تم التسليم" : `<button onclick="delivered('${o.id}')">تم التسليم</button>`}</p>`).join("") || '<p style="text-align:center;color:#806f79">لا توجد طلبات مطابقة للبحث أو الحالة المختارة.</p>';
+        ${o.status === "تم التسليم" ? '<span class="low-stock-tag" style="background:#e2f4e9;color:#167443">تم التسليم</span>' : (o.status === "جديد" ? '<button onclick="markPreparing(\''+o.id+'\')">بدء التجهيز</button> ' : '<span class="low-stock-tag">قيد التجهيز</span> ') + '<button onclick="delivered(\''+o.id+'\')">تم التسليم</button>'}</p>`).join("") || '<p style="text-align:center;color:#806f79">لا توجد طلبات مطابقة للبحث أو الحالة المختارة.</p>';
     }
     function toggleFavorite(i){const p=products[i];if(!p)return;const key=favoriteKey(p);favorites=favorites.includes(key)?favorites.filter(x=>x!==key):favorites.concat([key]);localStorage.setItem("wm6_favorites",JSON.stringify(favorites));render();if(!document.getElementById("favoritesPage").classList.contains("hidden"))renderFavorites();}
     function renderFavorites(){const box=document.getElementById("favoritesList");if(!box)return;const list=products.filter(p=>favorites.includes(favoriteKey(p))&&p.active!==false);box.innerHTML=list.map(p=>{const i=products.indexOf(p);return '<div class="product"><img src="'+escapeHtml(p.img||placeholder(p.name,p.cat))+'" alt="'+escapeHtml(p.name)+'" onclick="showProductDetails('+i+')"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.cat)+'</p><p>'+effectivePrice(p).toLocaleString("ar")+' جنيه</p><button onclick="add('+i+')" '+(p.qty<=0?"disabled":"")+ '>أضيفي للسلة</button><button class="favorite-btn" onclick="toggleFavorite('+i+')">إزالة من المفضلة</button></div>';}).join("")||'<p style="grid-column:1/-1;text-align:center">لم تحفظي منتجات بعد. اضغطي ♡ على أي منتج لإضافته هنا.</p>';}
@@ -1337,6 +1337,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف حساب نقاط العميل - عالم المرأة</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#333;line-height:1.8}h2,h3{color:#9f285d}.panel{border:1px solid #e8c5d5;border-radius:12px;padding:14px;margin-bottom:16px}button{display:none}@media print{body{padding:0}}</style></head><body><h2>⭐ متجر عالم المرأة</h2><h3>كشف حساب نقاط العميل</h3>${printable.innerHTML}<p style="margin-top:30px;font-size:12px;color:#777">لحفظ نسخة PDF: اختر «حفظ كملف PDF» في نافذة الطباعة، ثم اضغط حفظ واختر مكان الملف.</p><script>window.onload=()=>window.print()<\/script></body></html>`);
       win.document.close();
     }
+    async function markPreparing(id) {
+      if (!adminSession) return alert("سجّل دخول المدير أولاً");
+      if (!confirm("تأكيد بدء تجهيز هذا الطلب؟")) return;
+      const { data, error } = await db.from("orders")
+        .update({ status: "قيد التجهيز" })
+        .eq("id", id)
+        .eq("status", "جديد")
+        .select("id,status")
+        .maybeSingle();
+      if (error) return alert("تعذر تحديث حالة الطلب: " + error.message);
+      if (!data) {
+        await loadAdminOrders();
+        return alert("لم يتغير الطلب؛ ربما تم تحديث حالته من جهاز آخر.");
+      }
+      await loadAdminOrders();
+      alert("تم تحديث الطلب إلى: قيد التجهيز");
+    }
+
     async function delivered(id) {
       if (!adminSession) return alert("سجّل دخول المدير أولاً");
       if (!confirm("تأكيد تسليم الطلب وإضافة نقاط الولاء؟")) return;
