@@ -179,6 +179,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
       <button onclick="login()">دخول</button>
     </div>
     <div id="controls" class="hidden">
+      <div style="text-align:left;margin:10px 0">
+        <button type="button" onclick="logoutAdmin()" style="background:#777">تسجيل خروج المدير</button>
+      </div>
       <div class="panel">
         <h2>إضافة منتج</h2>
         <input id="pname" placeholder="اسم المنتج">
@@ -538,13 +541,29 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         return alert("هذا الحساب غير مسجل كمدير للمتجر");
       }
       const { data: rows, error: productsError } = await db.from("products").select("*").order("created_at", { ascending: false });
-      if (productsError) return alert("تعذر تحميل المنتجات: " + productsError.message);
+      if (productsError) {
+        await db.auth.signOut();
+        adminSession = null;
+        return alert("تعذر تحميل المنتجات: " + productsError.message);
+      }
       products = (rows || []).map(productFromDb);
       document.getElementById("loginPanel").classList.add("hidden");
       document.getElementById("controls").classList.remove("hidden");
       await loadAdminOrders();
       render();
       alert("مرحباً بك في لوحة المدير");
+    }
+    async function logoutAdmin() {
+      const { error } = await db.auth.signOut();
+      adminSession = null;
+      document.getElementById("controls").classList.add("hidden");
+      document.getElementById("loginPanel").classList.remove("hidden");
+      document.getElementById("password").value = "";
+      if (error) {
+        alert("تم إخفاء لوحة المدير، لكن تعذر تأكيد تسجيل الخروج: " + error.message);
+      } else {
+        alert("تم تسجيل خروج المدير بنجاح");
+      }
     }
     function readProductImage(file) {
       return new Promise((resolve, reject) => {
