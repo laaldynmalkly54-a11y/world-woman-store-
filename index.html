@@ -130,7 +130,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
     }
     .categories button:hover{background:#faedf2;border-color:#c6a15b}
     .product .price-sale{color:#a83e68}
-    .offer-tag{background:#a83e68;border:1px solid rgba(255,255,255,.45)}
+    .product img{aspect-ratio:4/5;object-fit:cover;transition:transform .25s}
+    .product{display:flex;flex-direction:column}
+    .product .product-actions{margin-top:auto}
+    .offer-tag{background:linear-gradient(135deg,#a83e68,#71304f);border:1px solid rgba(255,255,255,.55);box-shadow:0 3px 10px rgba(89,38,63,.18)}
+    .product .price-old{opacity:.8}
     .contact-strip{background:linear-gradient(145deg,#fff,#fff8f4)}
     input,textarea,select{border-color:#ead9df}
     input:focus,textarea:focus,select:focus{
@@ -441,9 +445,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
         const i = products.indexOf(p);
         const onSale = p.salePrice && p.salePrice < p.price;
         const isFavorite = favorites.includes(favoriteKey(p));
+        const discountPercent = onSale ? Math.round((1 - effectivePrice(p) / Number(p.price)) * 100) : 0;
         return `<div class="product">
-          ${onSale ? '<span class="offer-tag">عرض خاص</span>' : ""}
-          <img src="${escapeHtml(p.img || placeholder(p.name, p.cat))}" alt="${escapeHtml(p.name)}" onclick="showProductDetails(${i})" style="cursor:pointer" onerror="this.onerror=null;this.src=placeholder(products[${i}].name,products[${i}].cat)">
+          ${onSale ? '<span class="offer-tag">خصم ' + discountPercent + '%</span>' : ""}
+          <img loading="lazy" decoding="async" src="${escapeHtml(p.img || placeholder(p.name, p.cat))}" alt="${escapeHtml(p.name)}" onclick="showProductDetails(${i})" style="cursor:pointer" onerror="this.onerror=null;this.src=placeholder(products[${i}].name,products[${i}].cat)">
           <h3 onclick="showProductDetails(${i})" style="cursor:pointer">${escapeHtml(p.name)}</h3>
           <p>${escapeHtml(p.cat)}</p>
           <p>${onSale ? `<span class="price-sale">${effectivePrice(p).toLocaleString("ar")} جنيه</span><span class="price-old">${p.price.toLocaleString("ar")} جنيه</span>` : `${p.price.toLocaleString("ar")} جنيه`}</p>
